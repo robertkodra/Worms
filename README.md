@@ -4,6 +4,8 @@ An original, turn-based browser game for two rival crews of earthworms. Three wo
 
 ## Play
 
+[Play online](https://robertkodra.github.io/Worms/) or host the room server locally.
+
 Use Node.js 22.12 or newer. From the project directory, run the following commands.
 
 ```sh
@@ -21,11 +23,15 @@ Open [the game](http://localhost:3000). To play across devices, use the local ne
 
 No account is required. The hosted version uses a direct browser connection for online play. Keep the host tab open. Direct connections may reveal your IP address to your opponent, and some networks block WebRTC. The local Node version has its own room server. See [hosting and room lifetime](docs/HOSTING.md).
 
-## Meet the crew
+## Hear the island
 
-Open Settings and press **Try a voice** repeatedly to hear all six worms. They react to misses, hits, surprise swims, jumps, a ticking clock and the end of a match. Their mouths follow the sound of each clip. Comic captions stay on when you mute the game. Voice preferences persist on this device.
+Use **Settings → Try a voice** to cycle through the six worms. Change **Voice pitch** to replay the same line at a different pitch. **Wiggle** plays a few footsteps and **Choir Pear** previews the singing fruit. The music, effect and voice levels are independent. Preferences live on this device. Captions stay on when you mute the game.
 
-Each of the 48 lines has three performances. The [voice bank](src/banter.ts) decides who speaks, and the [clip manifest](public/audio/voices/manifest.json) records durations and checksums. The optional [voice studio](scripts/studio/render.mjs) renders the takes locally with Kokoro-82M. Players only download the short clips they need. The model stays out of the web build.
+Each stride has a soft landing and an alternating rubber squeak. The worm nearest a ticking object can squeal before it goes off. A rival gets the punchline after a miss. The voices use 52 short lines, with three performances per line. Each character has its own pitch and an animated mouth.
+
+Try the **Choir Pear** in the practice range. Choose it from the arsenal and toss it onto an island. It bounces, floats up for a 1.5-second solo and bursts into stars. Each team gets one per match. In a room, the shared game clock controls the music cue. Rejoining partway through starts at the corresponding note.
+
+The [voice director](src/banter.ts) chooses the speaker. The [studio](scripts/studio/README.md) creates all performances locally and the [clip manifest](public/audio/voices/manifest.json) records durations and checksums. Only finished audio ships to players. Web Audio renders the rest of the effects and the three arrangements of the original island score, *Low Tide*.
 
 ## Controls
 

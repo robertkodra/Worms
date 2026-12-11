@@ -20,8 +20,8 @@ describe("character reactions", () => {
     expect(lines[0]).toEqual(lines.at(-1));
     expect(game.random.getState()).toEqual(before);
   });
-  it("uses a separate take for each role and has 48 lines", () => {
-    expect(new Set(Object.values(BANTER).flat()).size).toBe(48);
+  it("uses a separate take for each role and has 52 lines", () => {
+    expect(new Set(Object.values(BANTER).flat()).size).toBe(52);
     const actors = [0, 1, 2].map((n) => voiceLine("turn", 1, n));
     expect(new Set(actors.map((a) => a.url)).size).toBe(3);
     expect(new Set(actors.map((a) => a.line)).size).toBe(1);
@@ -62,5 +62,29 @@ describe("character reactions", () => {
     const practice = new Game(1, { mode: "practice" });
     practice.turnTicks = 340;
     expect(new Banter().react(practice, [], 5000)).toBeUndefined();
+  });
+});
+
+describe("situational dialogue", () => {
+  it("lets the closest living worm squeal once, then leaves space for the song and starburst", () => {
+    const game = new Game(41823),
+      banter = new Banter();
+    game.attack("pear", -1, 0.65);
+    const p = game.projectiles[0];
+    const near = game.worms[3];
+    Object.assign(p, { x: near.x, y: near.y - 10, fuse: 155 });
+    expect(banter.react(game, [], 1000)).toMatchObject({
+      actor: near.id,
+      url: expect.stringMatching(/panic-/),
+    });
+    expect(banter.react(game, [], 3400)).toBeUndefined();
+    p.fuse = 60;
+    expect(banter.react(game, [miss], 5600)).toBeUndefined();
+    game.projectiles = [];
+    const burst: GameEvent = { type: "blast", weapon: "pear", x: 0, y: 0 };
+    expect(
+      banter.react(game, [burst, { ...turn, type: "damage" }], 6600),
+    ).toBeUndefined();
+    expect(banter.react(game, [miss], 7100)?.line).toBe("What was that?");
   });
 });

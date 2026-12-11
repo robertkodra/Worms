@@ -149,9 +149,48 @@ try {
   const previous = await saved();
   assert.ok(previous);
   await host.click("#play-button");
+  await host.fill("#seed-input", "41823");
   await host.click("#practice-button");
   await ready(host);
-  assert.equal((await state(host)).worms.length, 4);
+  const practice = await state(host);
+  assert.equal(practice.worms.length, 4);
+  assert.equal(practice.seed, 41823);
+
+  // Toss the pear almost straight up so it stays on the range. The counter
+  // advances on actual Web Audio playback, independently of the visual cue.
+  await host.click("#arsenal-button");
+  await host.click('[data-item="pear"]');
+  await host.mouse.move((practice.worms[0].x * 1210) / 1600, 170);
+  await host.keyboard.press("KeyF");
+  await host.waitForFunction(() => window.__burrow.projectile?.kind === "pear");
+  assert.equal((await state(host)).sound.choirPlays, practice.sound.choirPlays);
+  await host.waitForFunction(
+    (before) =>
+      window.__burrow.sound.choirPlays > before &&
+      document
+        .querySelector(".fuse-label:not([hidden])")
+        ?.textContent.includes("♪"),
+    practice.sound.choirPlays,
+  );
+  const solo = await state(host);
+  assert.equal(solo.projectile.kind, "pear");
+  assert.equal(solo.stats.craters, practice.stats.craters);
+  await host.waitForFunction(
+    (ticks) => window.__burrow.retreatTicks <= ticks - 15,
+    solo.retreatTicks,
+  );
+  const hovering = await state(host);
+  assert.equal(hovering.projectile.x, solo.projectile.x);
+  assert.ok(hovering.projectile.y <= solo.projectile.y);
+  await host.waitForFunction(
+    (before) =>
+      !window.__burrow.projectile && window.__burrow.stats.craters > before,
+    practice.stats.craters,
+  );
+  const finale = await state(host);
+  assert.equal(finale.stats.craters, practice.stats.craters + 1);
+  assert.equal(finale.sound.choirPlays, practice.sound.choirPlays + 1);
+  console.log("Choir Pear hovered, played the solo once and burst on cue.");
   await leave(host);
   await host.click("#friends-button");
   await host.click("#local-button");

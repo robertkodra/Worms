@@ -11,7 +11,8 @@ function namespace() {
   let hash = 0;
   for (const char of name)
     hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return "burrow-v1-" + hash.toString(36) + "-";
+  // An older client cannot validate a room with a singing pear.
+  return "burrow-v2-" + hash.toString(36) + "-";
 }
 
 const options = {

@@ -114,7 +114,24 @@ describe("recoverable saves", () => {
     advanceTurn(restored.game);
     expectSameSnapshot(restored.game.snapshot(), game.snapshot());
   });
-  it.each(["rocket", "cluster", "dynamite", "airstrike"] as const)(
+  it("adds one pear to older saves and remembers spent stock", () => {
+    const data = JSON.parse(encodeSave(new Game(12), "garden"));
+    for (const inventory of data.snapshot.inventory) delete inventory.pear;
+    const { game } = decodeSave(JSON.stringify(data));
+    expect(game.inventory.map((i) => i.pear)).toEqual([1, 1]);
+    game.inventory[0].pear = 0;
+    const restored = decodeSave(encodeSave(game, "garden")).game;
+    expect(restored.inventory.map((i) => i.pear)).toEqual([0, 1]);
+  });
+  it("preserves a walking command saved between the input and the tick", () => {
+    const game = new Game(12);
+    game.move(1);
+    const restored = decodeSave(encodeSave(game, "garden")).game;
+    game.tick();
+    restored.tick();
+    expectSameSnapshot(restored.snapshot(), game.snapshot());
+  });
+  it.each(["rocket", "cluster", "dynamite", "airstrike", "pear"] as const)(
     "resumes an in-flight %s snapshot deterministically",
     (weapon) => {
       const game = new Game(34);

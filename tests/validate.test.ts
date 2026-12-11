@@ -5,23 +5,26 @@ import { Frames } from "../src/online/frames";
 import { isServerMessage } from "../src/online/validate";
 
 describe("peer messages", () => {
-  it("accepts frames from the live simulation through a complete turn", () => {
-    const game = new Game(823),
-      frames = new Frames(),
-      aim = defaultAim();
-    const check = () => {
-      const frame = JSON.parse(JSON.stringify(frames.next(game, aim, 1)));
-      expect(isServerMessage(frame)).toBe(true);
-    };
-    check();
-    game.attack("cluster", -1.3, 0.92);
-    for (let i = 0; i < 900 && !game.turn; i++) {
-      game.tick();
-      if (game.events.length || i % 6 === 0) check();
-    }
-    check();
-    expect(game.turn).toBe(1);
-  });
+  it.each(["cluster", "pear"] as const)(
+    "accepts frames through a complete %s turn",
+    (kind) => {
+      const game = new Game(823),
+        frames = new Frames(),
+        aim = defaultAim();
+      const check = () => {
+        const frame = JSON.parse(JSON.stringify(frames.next(game, aim, 1)));
+        expect(isServerMessage(frame)).toBe(true);
+      };
+      check();
+      game.attack(kind, -1.3, 0.92);
+      for (let i = 0; i < 900 && !game.turn; i++) {
+        game.tick();
+        if (game.events.length || i % 6 === 0) check();
+      }
+      check();
+      expect(game.turn).toBe(1);
+    },
+  );
   it("accepts every update through rising water and the result", () => {
     const game = new Game(1);
     const frames = new Frames();

@@ -1,4 +1,14 @@
-import type { GameEvent } from "./game/simulation";
+import type { Game, GameEvent, Weapon } from "./game/simulation";
+import { CHOIR_TICKS } from "./game/weapons";
+import { Ambience } from "./ambience";
+import { SoundKit } from "./sound-kit";
+import { itemSound, actionSound } from "./item-sounds";
+
+const CHOIR_URL = "./audio/choir.wav";
+const MASTER = 0.32;
+const VOICE_GAIN = 1.78;
+const knob = (v: number, fallback: number) =>
+  Math.max(0, Math.min(1, Number.isFinite(v) ? v : fallback));
 
 /** Original effects and bundled character voices; no game recordings. */
 export class AudioBus {
@@ -7,6 +17,7 @@ export class AudioBus {
   muted = false;
   voicesEnabled = true;
   voiceVolume = 0.7;
+  voicePitch = 1;
   voiceState: "idle" | "loading" | "playing" | "fallback" = "idle";
   clipsPlayed = 0;
   private voiceGeneration = 0;
@@ -34,8 +45,23 @@ export class AudioBus {
   private clipGain: GainNode | null = null;
   private buffers = new Map<string, Promise<AudioBuffer>>();
   private utterance: SpeechSynthesisUtterance | null = null;
-  private lastStep = 0;
-  private lastBounce = -1;
+  private kit?: SoundKit;
+  private fxGain?: GainNode;
+  private musicGain?: GainNode;
+  private ambience?: Ambience;
+  private steps = new Map<number, boolean>();
+  private played = new Map<string, number>();
+  private sceneId = 0;
+  private choir?: AudioBufferSourceNode;
+  private choirTicket = 0;
+  private choral = false;
+  private lastFuse = "";
+  private lastSecond = "";
+  private backingLevel = -1;
+  effectsVolume = 0.84;
+  musicVolume = 0.54;
+  choirPlays = 0;
+  stepsPlayed = 0;
   private chatterTimers: ReturnType<typeof setTimeout>[] = [];
   private synth =
     typeof window !== "undefined" && "speechSynthesis" in window
@@ -52,7 +78,7 @@ export class AudioBus {
     this.clip = null;
     this.clipGain = null;
     this.voiceState = "idle";
-    this.synth?.cancel();
+    if (this.utterance) this.synth?.cancel();
     this.utterance = null;
     this.chatterTimers.forEach(clearTimeout);
     this.chatterTimers = [];
@@ -61,14 +87,20 @@ export class AudioBus {
     this.voicesEnabled = value;
     if (!value) this.stopVoices();
   }
+  setVoicePitch(value: number): void {
+    this.voicePitch = Number.isFinite(value)
+      ? Math.min(1.2, Math.max(0.8, value))
+      : 1;
+  }
   setVoiceVolume(value: number): void {
     this.voiceVolume = Math.max(
       0,
       Math.min(1, Number.isFinite(value) ? value : 0.7),
     );
+    if (!this.voiceVolume) this.stopVoices();
     if (this.clipGain && this.ctx)
       this.clipGain.gain.setTargetAtTime(
-        this.voiceVolume * 2.8,
+        this.voiceVolume * VOICE_GAIN,
         this.ctx.currentTime,
         0.03,
       );
@@ -86,25 +118,21 @@ export class AudioBus {
       this.voiceState = "loading";
       const generation = this.voiceGeneration;
       const requested = performance.now();
-      let buffer = this.buffers.get(clipUrl);
-      if (!buffer) {
-        buffer = fetch(clipUrl)
-          .then((response) => {
-            if (!response.ok) throw new Error("Voice unavailable");
-            return response.arrayBuffer();
-          })
-          .then((bytes) => this.ctx!.decodeAudioData(bytes));
-        this.buffers.set(clipUrl, buffer);
-      }
-      void buffer
-        .then((decoded) => {
+      const c = this.ctx;
+      void Promise.all([
+        this.load(clipUrl),
+        c.state === "running" ? undefined : c.resume(),
+      ])
+        .then(([decoded]) => {
           if (
             generation !== this.voiceGeneration ||
             this.muted ||
             !this.voicesEnabled ||
             this.ctx?.state !== "running"
-          )
+          ) {
+            if (generation === this.voiceGeneration) this.voiceState = "idle";
             return;
+          }
           if (performance.now() - requested > 2200) {
             this.voiceState = "idle";
             return;
@@ -112,10 +140,9 @@ export class AudioBus {
           const source = this.ctx.createBufferSource(),
             gain = this.ctx.createGain();
           source.buffer = decoded;
-          source.playbackRate.value = [1, 0.96, 1.04, 1.095, 1.075, 0.93][
-            actor % 6
-          ];
-          gain.gain.value = this.voiceVolume * 2.8;
+          source.playbackRate.value =
+            this.voicePitch * [1, 0.96, 1.04, 1.095, 1.075, 0.93][actor % 6];
+          gain.gain.value = this.voiceVolume * VOICE_GAIN;
           source.connect(gain);
           gain.connect(this.master!);
           this.clip = source;
@@ -135,12 +162,13 @@ export class AudioBus {
           source.start();
         })
         .catch(() => {
-          this.buffers.delete(clipUrl);
           if (
             generation === this.voiceGeneration &&
             performance.now() - requested < 2200
           )
             this.speakFallback(line, actor);
+          else if (generation === this.voiceGeneration)
+            this.voiceState = "idle";
         });
       return;
     }
@@ -183,176 +211,282 @@ export class AudioBus {
       this.chatterTimers.push(
         setTimeout(() => {
           if (!this.muted && this.voicesEnabled)
-            this.tone(
-              370 + actor * 35 + (i % 3) * 115,
-              0.065,
-              "triangle",
-              i % 2 ? 480 : 720,
-              0.13 * this.voiceVolume,
-            );
+            this.kit
+              ?.at()
+              .tone(
+                370 + actor * 35 + (i % 3) * 115,
+                i % 2 ? 480 : 720,
+                0.065,
+                0.13 * this.voiceVolume,
+                "triangle",
+              );
         }, i * 95),
       );
   }
+  private load(url: string) {
+    const c = this.ctx!;
+    let promise = this.buffers.get(url);
+    if (!promise) {
+      promise = fetch(url)
+        .then((response) => {
+          if (!response.ok) throw Error("Missing audio");
+          return response.arrayBuffer();
+        })
+        .then((bytes) => c.decodeAudioData(bytes))
+        .catch((error) => {
+          this.buffers.delete(url);
+          throw error;
+        });
+      this.buffers.set(url, promise);
+    }
+    return promise;
+  }
   unlock(): void {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.22;
-      this.master.connect(this.ctx.destination);
+      if (typeof AudioContext === "undefined") return;
+      const c = (this.ctx = new AudioContext());
+      this.master = c.createGain();
+      this.master.gain.value = this.muted ? 0 : MASTER;
+      this.master.connect(c.destination);
+      this.fxGain = c.createGain();
+      this.fxGain.gain.value = this.effectsVolume;
+      this.fxGain.connect(this.master);
+      this.musicGain = c.createGain();
+      this.musicGain.gain.value = this.musicVolume;
+      this.musicGain.connect(this.master);
+      this.kit = new SoundKit(c, this.fxGain);
+      this.ambience = new Ambience(c, this.musicGain);
     }
     this.synth?.getVoices();
-    void this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
   }
-  setMuted(value: boolean): void {
-    this.muted = value;
-    if (value) this.stopVoices();
-    if (this.master && this.ctx)
-      this.master.gain.setTargetAtTime(
-        value ? 0 : 0.22,
-        this.ctx.currentTime,
-        0.03,
-      );
-  }
-  suspend(): void {
-    this.stopVoices();
-    void this.ctx?.suspend().catch(() => {});
-  }
-  private tone(
-    hz: number,
-    length: number,
-    type: OscillatorType = "sine",
-    end?: number,
-    volume = 0.4,
-  ): void {
-    if (!this.ctx || !this.master || this.ctx.state !== "running") return;
-    const t = this.ctx.currentTime,
-      o = this.ctx.createOscillator(),
-      g = this.ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(hz, t);
-    if (end) o.frequency.exponentialRampToValueAtTime(end, t + length);
-    g.gain.setValueAtTime(volume, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + length);
-    o.connect(g);
-    g.connect(this.master);
-    o.start(t);
-    o.stop(t + length);
-    o.onended = () => {
-      o.disconnect();
-      g.disconnect();
-    };
-  }
-  private noise(length: number, cutoff: number): void {
-    if (!this.ctx || !this.master || this.ctx.state !== "running") return;
-    const c = this.ctx,
-      t = c.currentTime,
-      b = c.createBuffer(1, c.sampleRate * length, c.sampleRate),
-      data = b.getChannelData(0);
-    for (let i = 0; i < data.length; i++)
-      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-    const s = c.createBufferSource(),
-      g = c.createGain(),
-      f = c.createBiquadFilter();
-    s.buffer = b;
-    f.type = "lowpass";
-    f.frequency.value = cutoff;
-    g.gain.setValueAtTime(0.8, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + length);
-    s.connect(f);
-    f.connect(g);
-    g.connect(this.master);
-    s.start();
-    s.onended = () => {
-      s.disconnect();
-      f.disconnect();
-      g.disconnect();
-    };
-  }
-  menuCue(back: boolean): void {
-    if (this.muted) return;
+  private afterResume(fn: (fx: SoundKit) => void) {
+    if (this.muted || !this.effectsVolume) return;
     this.unlock();
+    const id = this.sceneId;
     void this.ctx
       ?.resume()
       .then(() => {
-        if (this.muted) return;
-        this.tone(back ? 510 : 310, 0.105, "sine", back ? 270 : 690, 0.42);
-        this.tone(back ? 260 : 520, 0.075, "triangle", back ? 150 : 850, 0.12);
+        if (
+          id === this.sceneId &&
+          !this.muted &&
+          this.effectsVolume &&
+          this.kit
+        )
+          fn(this.kit.at());
       })
       .catch(() => {});
   }
-  itemCue(): void {
-    if (!this.muted) {
-      this.noise(0.045, 2100);
-      this.tone(175, 0.085, "triangle", 390, 0.35);
+  setMuted(value: boolean): void {
+    this.muted = value;
+    if (value) this.stopScene();
+    if (this.master && this.ctx)
+      this.master.gain.setTargetAtTime(
+        value ? 0 : MASTER,
+        this.ctx.currentTime,
+        0.015,
+      );
+  }
+  setEffectsVolume(value: number) {
+    this.effectsVolume = knob(value, 0.84);
+    if (this.ctx)
+      this.fxGain?.gain.setTargetAtTime(
+        this.effectsVolume,
+        this.ctx.currentTime,
+        0.015,
+      );
+    if (!this.effectsVolume) {
+      this.kit?.stop();
+      this.stopChoir();
     }
+  }
+  setMusicVolume(value: number) {
+    this.musicVolume = knob(value, 0.54);
+    if (!this.musicVolume) this.ambience?.stop();
+    this.mix();
+  }
+  private mix() {
+    if (!this.ctx || !this.musicGain) return;
+    const level =
+      this.musicVolume *
+      (this.choral ? 0.12 : this.voiceState === "playing" ? 0.45 : 1);
+    if (level === this.backingLevel) return;
+    this.musicGain.gain.setTargetAtTime(
+      level,
+      this.ctx.currentTime,
+      level < this.backingLevel ? 0.028 : 0.22,
+    );
+    this.backingLevel = level;
+  }
+  stopScene(): void {
+    this.sceneId++;
+    this.stopVoices();
+    this.stopChoir();
+    this.kit?.stop();
+    this.ambience?.stop();
+    this.steps.clear();
+    this.played.clear();
+    this.lastFuse = this.lastSecond = "";
+  }
+  suspend(): void {
+    this.stopScene();
+    void this.ctx?.suspend().catch(() => {});
+  }
+  menuCue(back: boolean): void {
+    this.afterResume((fx) => {
+      fx.tone(back ? 620 : 416, back ? 279 : 776, 0.102, 0.38);
+      fx.tone(
+        back ? 340 : 618,
+        back ? 178 : 966,
+        0.095,
+        0.15,
+        "triangle",
+        0.024,
+      );
+    });
+  }
+  itemCue(kind: Weapon): void {
+    this.afterResume((fx) => itemSound(fx, kind));
   }
   powerCue(power: number): void {
-    if (!this.muted)
-      this.tone(220 + 470 * power, 0.07, "sine", 270 + 610 * power, 0.13);
+    if (!this.muted && this.effectsVolume)
+      this.kit?.at().tone(280 + 545 * power, 370 + 650 * power, 0.09, 0.135);
   }
-  event(e: GameEvent): void {
-    if (this.muted) return;
-    if (e.type === "splash") {
-      this.noise(0.24, 1500);
-      this.tone(260, 0.23, "sine", 65, 0.2);
-      this.tone(470, 0.14, "sine", 170, 0.09);
-    } else if (e.type === "blast" && e.medium === "water") {
-      this.noise(0.85, 230);
-      this.tone(68, 0.75, "sine", 24, 0.7);
-      this.tone(180, 0.35, "sine", 75, 0.12);
-    } else if (e.type === "step") {
-      const now = this.ctx?.currentTime ?? 0;
-      if (now - this.lastStep < 0.16) return;
-      this.lastStep = now;
-      const pitch = 170 + (e.actor ?? 0) * 22;
-      this.tone(pitch, 0.105, "sine", pitch * 2.1, 0.23);
-      this.tone(pitch * 2.5, 0.075, "triangle", pitch * 0.8, 0.07);
-      this.noise(0.035, 430);
-    } else if (e.type === "bounce") {
-      const now = this.ctx?.currentTime ?? 0;
-      if (now - this.lastBounce < 0.065) return;
-      this.lastBounce = now;
-      const strength = Math.min(1, (e.value ?? 80) / 250);
-      this.tone(
-        210 + strength * 100,
-        0.07,
-        "triangle",
-        90,
-        0.06 + strength * 0.16,
+  private stopChoir() {
+    this.choirTicket++;
+    this.choral = false;
+    const old = this.choir;
+    this.choir = undefined;
+    old?.stop();
+  }
+  private sing(elapsed: number, preview = false) {
+    const c = this.ctx!;
+    if (this.choral || this.muted || !this.effectsVolume) return;
+    this.stopVoices();
+    this.choral = true;
+    this.mix();
+    const ticket = ++this.choirTicket;
+    const started = c.currentTime;
+    void this.load(CHOIR_URL)
+      .then((buffer) => {
+        if (this.choirTicket !== ticket) return;
+        // Seek into an in-progress solo after a reconnect, network delay or pause.
+        const offset = preview ? 0 : elapsed + c.currentTime - started;
+        if (offset >= buffer.duration) return;
+        const source = (this.choir = c.createBufferSource());
+        source.buffer = buffer;
+        const gain = c.createGain();
+        gain.gain.value = 1.04;
+        source.connect(gain);
+        gain.connect(this.fxGain!);
+        source.onended = () => {
+          gain.disconnect();
+          source.disconnect();
+          if (this.choir !== source || this.choirTicket !== ticket) return;
+          this.choir = undefined;
+          if (preview) {
+            this.choral = false;
+            actionSound(this.kit!.at(0, 0.78), {
+              type: "blast",
+              weapon: "pear",
+              x: 0,
+              y: 0,
+            });
+          }
+        };
+        source.start(0, offset);
+        this.choirPlays++;
+      })
+      .catch(() => {
+        if (ticket !== this.choirTicket) return;
+        // A tiny three-part chord still marks the cue if the file is offline.
+        for (const [i, n] of [440, 554, 659].entries())
+          this.kit?.at().tone(n, n, 1.08, 0.22, "sine", i * 0.078, 0.14);
+        if (preview) this.choral = false;
+      });
+  }
+  preview(which: "steps" | "pear") {
+    this.stopScene();
+    this.afterResume((fx) => {
+      if (which === "pear") this.sing(0, true);
+      else
+        for (let i = 0; i < 5; i++)
+          fx.at((i - 2) * 0.16).squeak(0, i % 2 === 1, i * 0.258);
+    });
+  }
+  // Inspect the simulation clock, never wall-clock timers. Handles delayed
+  // frames, paused play, and a guest who joins an effect partway through.
+  update(game: Game, theme: string) {
+    const c = this.ctx;
+    if (!c || this.muted) return;
+    if (this.musicVolume && game.phase !== "over") this.ambience?.play(theme);
+    else this.ambience?.stop();
+    if (this.effectsVolume) {
+      const pear = game.projectiles.find((p) => p.kind === "pear");
+      if (pear && pear.fuse <= CHOIR_TICKS)
+        this.sing((CHOIR_TICKS - pear.fuse) / 60);
+      else if (this.choral) this.stopChoir();
+      if (pear && !this.buffers.has(CHOIR_URL) && pear.age < 5)
+        void this.load(CHOIR_URL).catch(() => {});
+      const obj = game.projectiles.find((p) =>
+        ["dynamite", "grenade", "cluster"].includes(p.kind),
       );
-    } else if (e.type === "land") {
-      const strength = Math.min(1, (e.value ?? 100) / 300);
-      this.noise(0.045 + strength * 0.06, 360);
-      this.tone(115, 0.11, "sine", 60, 0.08 + strength * 0.2);
-    } else if (e.type === "teleport") {
-      this.tone(260, 0.4, "sine", 1200, 0.18);
-      this.tone(395, 0.3, "triangle", 790, 0.08);
-    } else if (e.type === "heal") {
-      this.tone(520, 0.5, "sine", 1040, 0.2);
-    } else if (e.type === "blast") {
-      this.noise(0.65, 900);
-      this.tone(95, 0.45, "sine", 28, 0.8);
-    } else if (e.type === "fire") {
-      if (e.weapon === "sniper") {
-        this.noise(0.12, 4200);
-        this.tone(880, 0.18, "sawtooth", 140, 0.15);
-      } else if (e.weapon === "shotgun") {
-        this.noise(0.25, 2400);
-        this.tone(130, 0.2, "triangle", 45, 0.5);
-      } else if (e.weapon === "airstrike")
-        this.tone(180, 0.85, "sawtooth", 340, 0.13);
-      else {
-        this.noise(0.14, 1700);
-        this.tone(240, 0.12, "triangle", 95);
+      if (obj && obj.fuse > 0 && !obj.submergedTicks) {
+        const tick = Math.ceil(obj.fuse / (obj.fuse <= 60 ? 12 : 30));
+        const key = game.turn + "/" + (obj.fuse <= 60 ? "fast" : "slow") + tick;
+        if (key !== this.lastFuse) {
+          const pitch = (tick % 2 ? 880 : 680) * (obj.fuse <= 60 ? 1.4 : 1);
+          this.kit?.at().tone(pitch, pitch * 0.68, 0.066, 0.24, "triangle");
+          this.kit?.noise(0.04, 3200, 0.2);
+          this.lastFuse = key;
+        }
+      } else this.lastFuse = "";
+      if (
+        game.mode !== "practice" &&
+        game.phase === "aim" &&
+        game.turnTicks > 0 &&
+        game.turnTicks <= 180
+      ) {
+        const sec = Math.ceil(game.turnTicks / 60);
+        if (this.lastSecond !== game.turn + "/" + sec) {
+          this.lastSecond = game.turn + "/" + sec;
+          this.kit?.at().tone(sec === 1 ? 950 : 712, 620, 0.132, 0.18);
+        }
       }
-    } else if (e.type === "jump") this.tone(260, 0.16, "sine", 430, 0.15);
-    else if (e.type === "damage") this.tone(190, 0.16, "triangle", 110, 0.2);
-    else if (e.type === "turn") {
-      this.tone(440, 0.18, "sine", 660, 0.2);
-    } else if (e.type === "bridge") this.tone(660, 0.3, "sine", 330, 0.2);
-    else if (e.type === "shove") this.noise(0.25, 400);
-    else if (e.type === "result") {
-      this.tone(330, 0.6, "triangle", 660, 0.2);
     }
+    this.mix();
+  }
+  event(e: GameEvent, pan = 0): void {
+    if (!this.ctx || this.muted || !this.kit || !this.effectsVolume) return;
+    const now = this.ctx.currentTime;
+    if (e.type === "choir") return; // handled by update(), including mid-song resumes
+    const id = e.actor ?? 0;
+    const k = e.type === "step" ? "step" + id : e.type;
+    const cooldown =
+      e.type === "step"
+        ? 0.125
+        : e.type === "bounce"
+          ? 0.066
+          : e.type === "blast"
+            ? 0.039
+            : 0.055;
+    if (now - (this.played.get(k) ?? -Infinity) < cooldown) return;
+    this.played.set(k, now);
+    const fx = this.kit.at(pan, this.choral && e.type !== "blast" ? 0.2 : 1);
+    if (e.type === "step") {
+      const reverse = this.steps.get(id) ?? false;
+      fx.squeak(id, reverse);
+      this.steps.set(id, !reverse);
+      this.stepsPlayed++;
+    } else if (e.type === "jump") {
+      fx.tone(310, 1360, 0.186, 0.33, "sine", 0, 0.055);
+      fx.tone(640, 1290, 0.125, 0.17, "triangle", 0.038, 0.047);
+      fx.noise(0.128, 2300, 0.17, 0, "bandpass", 0.024);
+    } else if (e.type === "land") {
+      const scale = Math.min(1, (e.value ?? 100) / 320);
+      fx.noise(0.117, 670, 0.28 + 0.36 * scale);
+      fx.tone(179, 61, 0.19, 0.28 + 0.24 * scale, "sine");
+      fx.tone(590, 319, 0.1, 0.135, "sine", 0.023, 0.022);
+    } else actionSound(fx, e);
   }
 }

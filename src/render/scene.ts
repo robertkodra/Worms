@@ -3,6 +3,7 @@ import {
   Game,
   Weapon,
   GameEvent,
+  WALK_CYCLE_RATE,
   clamp,
   createProjectile,
   advanceProjectile,
@@ -11,10 +12,11 @@ import {
   WEAPON_IDS,
   WEAPONS,
   BALLISTICS,
+  CHOIR_TICKS,
   ProjectileKind,
 } from "../game/weapons";
 import { WORLD_WIDTH, WORLD_HEIGHT } from "../game/terrain";
-import { canvas, wormArt, weaponArt, projectileArt } from "./art";
+import { canvas, wormArt, weaponArt, projectileArt, pearArt } from "./art";
 import { Landscape, skyArt, type Theme } from "./landscape";
 
 type Point = { x: number; y: number };
@@ -62,6 +64,8 @@ export class GameScene {
   private ammunition = Object.fromEntries(
     Object.keys(BALLISTICS).map((k) => [k, projectileArt(k)]),
   ) as Record<ProjectileKind, HTMLCanvasElement>;
+  private soloist = pearArt(true);
+  private note = new Path2D("M0 0V-12L8 -10V-6L3 -8V2C3 8 -8 8 -6 3Q-5 0 0 0Z");
   readonly icons = Object.fromEntries(
     WEAPON_IDS.map((k) => [k, this.gear[k].toDataURL()]),
   ) as Record<Weapon, string>;
@@ -69,7 +73,11 @@ export class GameScene {
   private fuses: HTMLDivElement[] = [];
   private particles: Particle[] = [];
   private floats: (Point & { el: HTMLDivElement; life: number })[] = [];
-  private flashes: (Point & { radius: number; life: number })[] = [];
+  private flashes: (Point & {
+    radius: number;
+    life: number;
+    choir?: boolean;
+  })[] = [];
   private tracers: { event: GameEvent; life: number }[] = [];
   private landing = new Map<number, number>();
   private lastTrailTick = -1;
@@ -248,6 +256,16 @@ export class GameScene {
         : event.medium === "water"
           ? 2
           : 6 + radius * 0.07;
+      if (event.weapon === "pear") {
+        this.burst(x, y, 35, radius * 0.8, [
+          "#fffbea",
+          "#ffdf42",
+          "#69e4ff",
+          "#ff92ba",
+        ]);
+        this.flashes.push({ x, y, radius, life: 0.6, choir: true });
+        return;
+      }
       if (event.medium === "water") return;
       this.burst(x, y, 24, radius * 0.7, [
         "#51252b",
@@ -313,13 +331,27 @@ export class GameScene {
     }
   }
 
+  private drawNote(x: number, y: number, angle: number, color: string) {
+    const c = this.c;
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.lineJoin = "round";
+    c.lineWidth = 3.8;
+    c.strokeStyle = ink;
+    c.stroke(this.note);
+    c.fillStyle = color;
+    c.fill(this.note);
+    c.restore();
+  }
+
   private drawEffects(dt: number) {
     const c = this.c;
     c.save();
     this.flashes = this.flashes.filter((f) => {
       f.life -= dt;
       if (f.life <= 0) return false;
-      const t = 1 - f.life / 0.42;
+      const t = 1 - f.life / (f.choir ? 0.6 : 0.42);
       const radius =
         f.radius * (this.reducedMotion ? 0.7 : Math.min(0.4 + t * 2, 1.3));
       c.globalAlpha = clamp(1.25 - t * 1.25, 0, 1);
@@ -329,9 +361,9 @@ export class GameScene {
       c.arc(f.x, f.y, radius, 0, TAU);
       c.stroke();
       for (const [color, factor] of [
-        ["#ff5213", 1],
-        ["#ffb50c", 0.78],
-        ["#fff7b9", 0.56],
+        [f.choir ? "#ffac0c" : "#ff5213", 1],
+        [f.choir ? "#ffe950" : "#ffb50c", 0.78],
+        [f.choir ? "#fffef3" : "#fff7b9", 0.56],
       ] as const) {
         c.beginPath();
         for (let i = 0; i < 26; i++) {
@@ -347,9 +379,21 @@ export class GameScene {
         c.fillStyle = color;
         c.fill();
         if (factor === 1) {
-          c.strokeStyle = "#8e281c";
+          c.strokeStyle = f.choir ? ink : "#8e281c";
           c.lineWidth = 2;
           c.stroke();
+        }
+      }
+      if (f.choir && !this.reducedMotion) {
+        for (let i = 0; i < 10; i++) {
+          const a = (i * TAU) / 10 + t * 0.24;
+          const d = radius * (0.82 + 0.52 * t + (i % 2) * 0.16);
+          this.drawNote(
+            f.x + Math.cos(a) * d,
+            f.y + Math.sin(a) * d,
+            Math.sin(a) * 0.5,
+            i % 2 ? "#9dfbff" : "#fff783",
+          );
         }
       }
       return true;
@@ -453,7 +497,7 @@ export class GameScene {
         ? 0
         : landing +
           (moving
-            ? Math.sin(w.walk * 0.22) * 0.09
+            ? Math.sin(w.walk * WALK_CYCLE_RATE) * 0.09
             : Math.sin(this.animation * 3 + w.id * 2.7) * 0.024);
       const facing =
         active &&
@@ -741,9 +785,14 @@ export class GameScene {
       x + ux * 17 + facing * (15 + 7 * Math.pow(Math.max(0, -uy), 4)) * offset,
       y + uy * 17 + 2,
     );
-    c.rotate(angle);
-    c.scale(1, ux < 0 ? -1 : 1);
-    c.drawImage(this.gear[weapon], -23, -9, 46, 20);
+    if (weapon === "pear") {
+      c.scale(facing, 1);
+      c.drawImage(this.ammunition.pear, -14, -17, 28, 28);
+    } else {
+      c.rotate(angle);
+      c.scale(1, ux < 0 ? -1 : 1);
+      c.drawImage(this.gear[weapon], -23, -9, 46, 20);
+    }
     c.beginPath();
     c.ellipse(-11, 6, 5.5, 4.7, 0, 0, TAU);
     c.fillStyle = "#fff8eb";
@@ -821,6 +870,57 @@ export class GameScene {
     c.restore();
   }
 
+  private drawPear(fuse: number, age: number) {
+    const c = this.c;
+    const singing = fuse <= CHOIR_TICKS;
+    const t = this.reducedMotion ? 0.5 : 1 - fuse / CHOIR_TICKS;
+    const pulse = this.reducedMotion ? 0 : Math.sin(t * TAU * 4);
+    if (singing) {
+      const radius = 48 + 32 * t + 6 * pulse;
+      const glow = c.createRadialGradient(0, 0, 5, 0, 0, radius);
+      glow.addColorStop(0, "#fffdeb");
+      glow.addColorStop(0.42, "#ffeb67b0");
+      glow.addColorStop(1, "#ffbf1900");
+      c.fillStyle = glow;
+      c.fillRect(-radius, -radius, 2 * radius, 2 * radius);
+      c.save();
+      c.rotate(t * 0.95);
+      c.fillStyle = "#ffffcb69";
+      for (let i = 0; i < 12; i++) {
+        c.rotate(TAU / 12);
+        c.beginPath();
+        c.moveTo(-2, 0);
+        c.lineTo(0, radius * (i % 2 ? 0.73 : 1.05));
+        c.lineTo(9, 0);
+        c.fill();
+      }
+      c.restore();
+      for (let i = 0; i < 4; i++) {
+        const k = (t + i * 0.25) % 1;
+        const side = i % 2 ? 1 : -1;
+        c.save();
+        c.globalAlpha *= Math.sin(Math.PI * k);
+        this.drawNote(
+          side * (24 + 24 * k),
+          15 - k * 65,
+          side * k * 0.5,
+          i % 2 ? "#ff9ecd" : "#a6f9ff",
+        );
+        c.restore();
+      }
+    }
+    const size = singing ? 42 + 7 * t + 2 * pulse : 28;
+    if (!this.reducedMotion)
+      c.rotate(singing ? 0.08 * pulse : Math.sin(age * 0.16) * 0.31);
+    c.drawImage(
+      singing ? this.soloist : this.ammunition.pear,
+      -size / 2,
+      -size * 0.66,
+      size,
+      size,
+    );
+  }
+
   private drawProjectiles(game: Game, playing: boolean) {
     const c = this.c,
       emit =
@@ -831,9 +931,10 @@ export class GameScene {
       fuse.hidden = !p || p.fuse <= 0 || p.kind === "fragment";
       if (!p) continue;
       if (!fuse.hidden) {
-        const pos = this.worldToScreen(p.x, p.y - 22),
+        const singing = p.kind === "pear" && p.fuse <= CHOIR_TICKS;
+        const pos = this.worldToScreen(p.x, p.y - (singing ? 70 : 22)),
           side = pos.x > this.width - 60 ? -30 : 30;
-        fuse.textContent = `${(p.fuse / 60).toFixed(1)}s${p.submergedTicks ? " · underwater" : ""}`;
+        fuse.textContent = `${singing ? "♪ " : ""}${(p.fuse / 60).toFixed(1)}s${p.submergedTicks ? " · underwater" : ""}`;
         const margin = fuse.offsetWidth / 2 + 8;
         fuse.style.transform = `translate(${clamp(pos.x + side, margin, this.width - margin)}px,${pos.y + 8}px) translate(-50%,-100%)`;
         fuse.classList.toggle("submerged", p.submergedTicks > 0);
@@ -845,6 +946,11 @@ export class GameScene {
       }
       c.save();
       c.translate(p.x, p.y);
+      if (p.kind === "pear") {
+        this.drawPear(p.fuse, p.age);
+        c.restore();
+        continue;
+      }
       c.rotate(Math.atan2(p.vy, p.vx));
       const size = p.kind === "fragment" ? 22 : p.kind === "rocket" ? 38 : 34;
       c.globalAlpha = p.submergedTicks ? 0.79 : 1;

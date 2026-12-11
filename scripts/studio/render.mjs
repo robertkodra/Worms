@@ -1,98 +1,130 @@
-// Optional local authoring tool. The web build only uses its rendered output.
-// npm install --prefix scripts/studio && node --import tsx scripts/studio/render.mjs
+// Optional local voice studio. No model or runtime dependency ships to players.
 import { KokoroTTS } from "kokoro-js";
+import ort from "onnxruntime-node";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { BANTER, CAST } from "../../src/banter.ts";
 
-const output = new URL("../../public/audio/voices/", import.meta.url);
+// Stress, punctuation and vowel lengths are performance directions. These
+// short interjections benefit from explicit pronunciations, particularly "Ow".
+const score = {
+  turn: ["maɪ ɡˈəʊ!", "ɹˈaɪt ðɛn!", "ˈaʊt ðə wˈeɪ!", "hˈuː, mˈiː?!"],
+  hit: [
+    "nˈeɪld ɪt!",
+    "pˈəʊst fə jˈuː!",
+    "hˈɑː! nəʊ θˈʌmz!",
+    "dɪd juː sˈiː ðˈat?!",
+  ],
+  miss: ["wˌɒt wɒz ðˈat?!", "mˈɪst ə bˈɪt!", "aɪm ˌəʊvə hˈɪə!", "nˈaɪs skˈaɪ!"],
+  friendly: ["sˈeɪm tˈiːm!", "maɪ bˈɛst hˈat!", "ɹˈɒŋ wˈɜːm!", "ˈuːpsi!"],
+  skip: [
+    "lˈʌntʃ bɹˈeɪk!",
+    "dʒʌst ɹˈɛstɪŋ.",
+    "jˈuː fˈɜːst!",
+    "aɪm ə pətˈeɪtəʊ.",
+  ],
+  utility: ["tədˈɑː!", "kˈatʃ miː nˈaʊ!", "mˈaɪnd ðə ɡˈap!", "mˈadʒɪk!"],
+  heal: ["mˈʌtʃ bˈɛtə!", "ˈɔːl fˈɪkst!", "ɡˈʊd az njˈuː!", "stɹˈɔːbəɹi!"],
+  hurt: ["ˈaʊ!", "ˈʊf!", "maɪ ˈɪə!", "ˈɔɪ!"],
+  splash: ["tˈɛn aʊt əv tˈɛn!", "bˈɛli flˈɒp!", "tˈaʊəl!", "nˈaɪs dˈaɪv!"],
+  jump: ["wˈiː!", "nˈəʊ fˈiːt!", "hˈʌp!", "wˌuː hˈuː!"],
+  hurry: ["tˈɪk, tˈɒk!", "kwˈɪk, kwˈɪk!", "ˈɛni dˈeɪ nˈaʊ!", "aɪm θˈɪŋkɪŋ!"],
+  panic: ["ˌəʊ kɹˈʌmz!", "ˈiːk!", "nˈɒt hˈɪə!", "ˈʌ ʔˈəʊ!"],
+  win: ["wiː wˈʌn?!", "snˈak tˈaɪm!", "vˈɪktəɹi dʒˈɪɡ!", "aɪ dˈɪd ɪt!"],
+};
+const cache = new URL("../../.cache/voice-studio/", import.meta.url);
+mkdirSync(cache, { recursive: true });
 const model = "onnx-community/Kokoro-82M-v1.0-ONNX";
+const profiles = {
+  scout: { voice: "bm_daniel", formant: 2.03, pitch: 423, speed: 0.744 },
+  pip: { voice: "bf_lily", formant: 1.74, pitch: 473, speed: 0.81 },
+  prof: { voice: "bm_fable", formant: 2.14, pitch: 384, speed: 0.735 },
+};
+function python(script, ...args) {
+  const result = spawnSync(
+    process.env.PYTHON || "python3",
+    [fileURLToPath(new URL(script, import.meta.url)), ...args],
+    { stdio: "inherit" },
+  );
+  if (result.status !== 0)
+    throw result.error || new Error("Voice mastering failed");
+}
 const tts = await KokoroTTS.from_pretrained(model, {
   dtype: "q8",
   device: "cpu",
 });
-const profiles = {
-  scout: { voice: "af_bella", pitch: 1.32, speed: 0.94 },
-  pip: { voice: "am_puck", pitch: 1.58, speed: 0.82 },
-  prof: { voice: "bm_george", pitch: 1.71, speed: 0.81 },
-};
-
-// Trim pauses, animate the pitch contour, tame loud peaks. No audio tags.
-function performance(samples, rate, pitch, key, index) {
-  const start = Math.max(
-    0,
-    samples.findIndex((x) => Math.abs(x) > 0.012) - 0.035 * rate,
+const onnx = new URL(
+  "../.cache/" + model + "/onnx/model_quantized.onnx",
+  import.meta.resolve("@huggingface/transformers"),
+);
+const timed = fileURLToPath(new URL("timed.onnx", cache));
+python("timing.py", fileURLToPath(onnx), timed);
+const session = await ort.InferenceSession.create(timed, {
+  intraOpNumThreads: 4,
+});
+const tokens = (line) => tts.tokenizer(line).input_ids.data;
+// Embed each line in a call and response, then cut on phoneme boundaries.
+// This keeps synthetic breaths and trailing syllables out of short exclamations.
+const before = "mˈiː!… ",
+  after = " … mˈiː.";
+async function record(voice, speed, line) {
+  const ids = tokens(before + line + after);
+  const a = tokens(before).length - 2,
+    b = ids.length - tokens(after).length;
+  const bank = readFileSync(
+    new URL("../voices/" + voice + ".bin", import.meta.resolve("kokoro-js")),
   );
-  const end = Math.min(
-    samples.length,
-    samples.findLastIndex((x) => Math.abs(x) > 0.012) + 0.07 * rate,
+  const style = new Float32Array(
+    bank.buffer,
+    bank.byteOffset + (ids.length - 2) * 1024,
+    256,
   );
-  const out = [];
-  let peak = 0;
-  let pos = Math.floor(start);
-  const lift = ["miss", "hurt", "jump", "hurry"].includes(key);
-  while (pos < end - 1) {
-    const t = (pos - start) / (end - start);
-    const i = Math.floor(pos);
-    const y = samples[i] + (pos - i) * (samples[i + 1] - samples[i]);
-    const env = Math.min(1, (pos - start) / 96, (end - pos) / 180);
-    const v = Math.tanh(y * 2.15) * env;
-    peak = Math.max(peak, Math.abs(v));
-    out.push(v);
-    // Slight bounce as the voice changes register, with a lift on questions.
-    const curve =
-      1 +
-      0.055 * Math.sin(t * Math.PI * (index + 2)) +
-      (lift ? 0.14 : -0.055) * t ** 3;
-    pos += pitch * curve;
-  }
-  if (peak < 0.02 || out.length < 0.18 * rate)
-    throw new Error("Unusable voice take");
-  const wav = Buffer.alloc(44 + out.length * 2);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(wav.length - 44, 40);
-  out.forEach((v, i) =>
-    wav.writeInt16LE(Math.round((v * 27000) / peak), 44 + i * 2),
-  );
-  return wav;
+  const out = await session.run({
+    input_ids: new ort.Tensor("int64", ids, [1, ids.length]),
+    style: new ort.Tensor("float32", style, [1, 256]),
+    speed: new ort.Tensor("float32", Float32Array.of(speed), [1]),
+  });
+  const ends = Array.from(out["/encoder/CumSum_output_0"].data, Number);
+  const hop = out.waveform.data.length / ends.at(-1);
+  if (hop !== 600 || ends.length !== ids.length)
+    throw Error("Unexpected model alignment");
+  return out.waveform.data.slice(hop * (ends[a] - 1), hop * ends[b]);
 }
-
-const clips = [];
+const takes = [];
 for (const role of CAST) {
-  const { voice, pitch, speed } = profiles[role];
-  mkdirSync(new URL(role + "/", output), { recursive: true });
+  const { voice, speed } = profiles[role];
   for (const [key, lines] of Object.entries(BANTER)) {
     for (const [index, text] of lines.entries()) {
-      const file = role + "/" + key + "-" + index + ".wav";
-      const lively = ["miss", "jump", "hurry", "turn", "win"].includes(key);
-      const r = await tts.generate(text, {
-        voice,
-        speed: speed * (lively ? 0.92 : 1),
-      });
-      const wav = performance(r.audio, r.sampling_rate, pitch, key, index);
-      writeFileSync(new URL(file, output), wav);
-      const seconds = +((wav.length - 44) / 2 / r.sampling_rate).toFixed(3);
-      clips.push({
-        file,
-        text,
-        seconds,
-        sha256: createHash("sha256").update(wav).digest("hex"),
-      });
+      const phrase = score[key][index];
+      const rate = speed * (phrase.length < 7 ? 0.9 : 1);
+      const raw =
+        createHash("sha256")
+          .update(JSON.stringify([model, voice, rate, before, phrase, after]))
+          .digest("hex") + ".f32";
+      const file = new URL(raw, cache);
+      if (!existsSync(file))
+        writeFileSync(
+          file,
+          Buffer.from((await record(voice, rate, phrase)).buffer),
+        );
+      takes.push({ role, key, index, text, raw });
     }
-    console.log("Generated", role, key);
+    writeFileSync(
+      new URL("takes.json", cache),
+      JSON.stringify({ model, profiles, takes }),
+    );
+    console.log("Performed", role, key);
   }
 }
-writeFileSync(
-  new URL("manifest.json", output),
-  JSON.stringify({ model, profiles, clips }, null, 2) + "\n",
-);
+python("master.py");
+for (const voice of ["bf_emma", "bf_lily", "bm_daniel", "bm_george"]) {
+  const audio = (await tts.generate("Hallelujah!", { voice, speed: 0.69 }))
+    .audio;
+  writeFileSync(
+    new URL("halle-" + voice + ".f32", cache),
+    Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength),
+  );
+}
+python("choir.py");

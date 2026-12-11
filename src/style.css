@@ -296,8 +296,7 @@ select {
 .dialog-buttons .secondary-button {
   flex: auto;
 }
-.settings-row,
-.voice-preview-row {
+.settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -305,10 +304,6 @@ select {
   font-weight: 700;
   padding: 10px 0;
   border-top: 2px solid #e6d9bb;
-}
-.voice-preview-row {
-  border: none;
-  padding-top: 0;
 }
 .match-setup,
 .crew-customization {
@@ -330,7 +325,7 @@ select {
   margin: auto;
 }
 #checkpoint-note,
-#menu-options .note:not(.voice-preview-row .note) {
+#menu-options .note:not(#voice-note) {
   margin-top: 16px;
 }
 #help-dialog {
@@ -585,6 +580,69 @@ select {
   font: 18px var(--display);
   color: #29569b;
 }
-#test-voice {
-  flex-shrink: 0;
+#settings-content .settings-row {
+  padding: 7px 0;
+}
+.sound-switches {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+#pitch-value {
+  font:
+    700 12px "DM Sans",
+    sans-serif;
+  color: #286695;
+}
+#pause-dialog .dialog-inner {
+  padding: 20px 26px;
+}
+#pause-dialog .intro,
+#checkpoint-note,
+#pause-dialog .dialog-buttons {
+  margin: 10px 0 0;
+}
+#pause-dialog .intro {
+  margin-bottom: 10px;
+}
+#settings-content #voice-note {
+  min-height: 26px;
+  margin: 0 0 3px;
+  text-align: center;
+  color: #455474;
+  font-weight: 700;
+}
+@media (max-width: 480px) {
+  #pause-dialog .dialog-inner {
+    padding: 17px;
+  }
+  #settings-content .settings-row {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .sound-switches {
+    gap: 12px;
+  }
+}
+
+.sound-preview {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0 12px;
+}
+.sound-preview button {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 3px;
+}
+#settings-content input[type="range"] {
+  width: min(44%, 165px);
+  accent-color: #2874a9;
+}
+#settings-content button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#settings-content .note {
+  margin: 0;
 }

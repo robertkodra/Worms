@@ -1,6 +1,6 @@
 import { Game, GameSnapshot } from "./simulation";
 import { WORLD_WIDTH, WORLD_HEIGHT } from "./terrain";
-import { WEAPON_IDS } from "./weapons";
+import { WEAPONS, WEAPON_IDS } from "./weapons";
 
 export const SAVE_KEY = "burrow-match-v1";
 const MAX_LENGTH = 4_000_000;
@@ -115,6 +115,7 @@ export function decodeSave(text: string): SavedMatch {
   requireValid(
     integer(s.activeId, 0, s.teamSize - 1) && s.worms[s.activeId].hp > 0,
   );
+  requireValid(s.walkingId === undefined || s.walkingId === s.activeId);
   requireValid(s.worms.some((w: any) => w.team === 1 && w.hp > 0));
   requireValid(
     Array.isArray(s.rotations) &&
@@ -128,6 +129,11 @@ export function decodeSave(text: string): SavedMatch {
       ["shots", "damage", "craters"].every((k) => finite(s.stats[k], 0, 1e9)),
   );
   requireValid(Array.isArray(s.inventory) && s.inventory.length === 2);
+  // Checkpoints saved before the pear was introduced have no such slot.
+  for (const inventory of s.inventory) {
+    if (record(inventory) && !Object.hasOwn(inventory, "pear"))
+      inventory.pear = WEAPONS.pear.ammo;
+  }
   requireValid(
     s.inventory.every(
       (inventory: unknown) =>
@@ -219,6 +225,7 @@ export function decodeSave(text: string): SavedMatch {
       fallStart: w.fallStart,
     })),
     projectiles: [],
+    ...(s.walkingId !== undefined ? { walkingId: s.walkingId } : {}),
     action: null,
     phase: "aim",
     ticks: s.ticks,

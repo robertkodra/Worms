@@ -1,4 +1,4 @@
-import { CATEGORIES } from "../game/weapons";
+import { CATEGORIES, WEAPON_IDS } from "../game/weapons";
 import { svg } from "./icons";
 
 function team(side: number) {
@@ -53,10 +53,19 @@ export const battlefieldMarkup = `
     <h2 id="pause-title">Paused</h2>
     <p class="intro" id="match-location"></p>
     <div id="pause-settings"><div id="settings-content">
-      <label class="settings-row">Game sound<input type="checkbox" id="sound-setting" checked /></label>
-      <label class="settings-row">Worm voices<input type="checkbox" id="voice-setting"/></label>
+      <div class="sound-switches"><label class="settings-row">Game sound<input type="checkbox" id="sound-setting" checked /></label>
+        <label class="settings-row">Worm voices<input type="checkbox" id="voice-setting"/></label>
+      </div>
       <label class="settings-row">Voice volume<input type="range" id="voice-volume" min="0" max="100" value="70" /></label>
-      <div class="voice-preview-row"><p class="note" id="voice-note" aria-live="polite">Captions stay on.</p><button class="shuffle-button" id="test-voice">Try a voice</button></div>
+      <label class="settings-row"><span>Voice pitch <small id="pitch-value">100%</small></span><input type="range" id="voice-pitch" min="80" max="120" step="5" value="100" aria-label="Voice pitch"/></label>
+      <label class="settings-row">Effects volume<input type="range" id="effects-volume" min="0" max="100" value="84" /></label>
+      <label class="settings-row">Island music<input type="range" id="music-volume" min="0" max="100" value="54" /></label>
+      <div class="sound-preview">
+        <button class="shuffle-button" id="test-voice">Try a voice</button>
+        <button class="shuffle-button" id="test-steps">Wiggle</button>
+        <button class="shuffle-button" id="test-pear">Choir Pear</button>
+      </div>
+      <p class="note" id="voice-note" aria-live="polite">Captions stay on.</p>
       <label class="settings-row">Reduce motion<input type="checkbox" id="motion-setting" /></label>
       <details class="match-setup"><summary>Keyboard controls</summary>
         <div id="bindings"></div><p class="note" id="binding-note">Choose a control, then press a letter or Space.</p>
@@ -79,7 +88,7 @@ export const battlefieldMarkup = `
     <p class="intro">Keep the last worm standing. Each turn gives you 45 seconds to move and attack, then 5 seconds to run for cover.</p>
     <div class="help-list" id="help-controls"></div>
     <p class="touch-help">Use the arrow buttons to walk and jump. Touch the field to aim, drag to adjust and release to fire. Drag with two fingers to pan.</p>
-    <p class="help-note">Check the wind before you fire. A tap repeats your last power. Watch out for friendly fire and deep water. Open the arsenal to see all 12 items.</p>
+    <p class="help-note">Check the wind before you fire. A tap repeats your last power. Watch out for friendly fire and deep water. Open the arsenal to see all ${WEAPON_IDS.length} items.</p>
     <p class="help-note">Quick match pairs you with another player online. To play someone you know, choose Play a friend. Online turns keep counting down in menus.</p>
     <button class="primary-button" id="help-done">Got it ${svg("check")}</button>
   </div></div>

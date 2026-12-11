@@ -6,6 +6,7 @@ export type Weapon =
   | "shotgun"
   | "sniper"
   | "cluster"
+  | "pear"
   | "dynamite"
   | "mortar"
   | "airstrike"
@@ -15,6 +16,7 @@ export type ProjectileKind =
   | "rocket"
   | "grenade"
   | "cluster"
+  | "pear"
   | "fragment"
   | "dynamite"
   | "mortar"
@@ -86,6 +88,17 @@ export const WEAPONS: Record<Weapon, WeaponDefinition> = {
     damage: "26 + 5 × 22",
     range: "Bounces · splits",
     color: "#e2b66a",
+  },
+  pear: {
+    name: "Choir Pear",
+    short: "Choir Pear",
+    hint: "It bounces, floats up and sings. Run before the high note!",
+    category: "Explosives",
+    ammo: 1,
+    mode: "lob",
+    damage: "86 max",
+    range: "2.4 s bounce · 1.5 s solo",
+    color: "#ffd348",
   },
   dynamite: {
     name: "Root TNT",
@@ -183,6 +196,7 @@ export function createInventory(): Record<Weapon, number> {
     WEAPON_IDS.map((id) => [id, WEAPONS[id].ammo]),
   ) as Record<Weapon, number>;
 }
+export const CHOIR_TICKS = 90;
 export const BALLISTICS: Record<
   ProjectileKind,
   {
@@ -217,6 +231,14 @@ export const BALLISTICS: Record<
     bounce: true,
     radius: 36,
     damage: 26,
+  },
+  pear: {
+    speed: 500,
+    wind: 0.1,
+    fuse: 144 + CHOIR_TICKS,
+    bounce: true,
+    radius: 105,
+    damage: 86,
   },
   fragment: {
     speed: 150,

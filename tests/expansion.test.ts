@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   Game,
+  WALK_CYCLE_RATE,
   traceWeapon,
   planShots,
   simulateShot,
@@ -62,9 +63,9 @@ describe("varied seeded battlefields", () => {
 });
 
 describe("expanded arsenal", () => {
-  it("defines 12 distinct items with independent squad inventories", () => {
+  it("defines 13 distinct items with independent squad inventories", () => {
     const g = field();
-    expect(WEAPON_IDS).toHaveLength(12);
+    expect(WEAPON_IDS).toHaveLength(13);
     for (const id of WEAPON_IDS)
       expect(g.inventory[0][id]).toBe(WEAPONS[id].ammo);
     g.inventory[0].mortar = 0;
@@ -116,6 +117,49 @@ describe("expanded arsenal", () => {
     expect(g.projectiles).toHaveLength(0);
     expect(g.stats.craters).toBe(6);
   });
+  it("uses one Choir Pear, sings once and bursts exactly 1.5 seconds later", () => {
+    const g = field();
+    expect(g.attack("pear", -0.75, 0.6)).toBe(true);
+    expect(g.inventory.map((i) => i.pear)).toEqual([0, 1]);
+    for (let i = 0; i < 143; i++) g.tick();
+    expect(g.events.some((e) => e.type === "bounce")).toBe(true);
+    expect(g.events.some((e) => e.type === "choir")).toBe(false);
+    g.tick();
+    const cue = g.events.find((e) => e.type === "choir")!;
+    expect(cue).toMatchObject({ weapon: "pear", actor: 0 });
+    expect(g.projectile).toMatchObject({
+      kind: "pear",
+      vx: 0,
+      vy: 0,
+      fuse: 90,
+    });
+    for (let i = 0; i < 89; i++) g.tick();
+    expect(g.projectile?.y).toBeLessThan(cue.y);
+    expect(g.stats.craters).toBe(0);
+    g.tick();
+    expect(g.projectile).toBeNull();
+    expect(g.stats.craters).toBe(1);
+    expect(g.events.filter((e) => e.type === "choir")).toHaveLength(1);
+    expect(
+      g.events.filter((e) => e.weapon === "pear").map((e) => e.type),
+    ).toEqual(["fire", "choir", "blast"]);
+  });
+  it("keeps the pear under a low cave roof while it sings", () => {
+    const g = field();
+    g.terrain.rectangle(0, 560, 1600, 18, 1);
+    g.attack("pear", 0, 0.3);
+    for (let i = 0; i < 233; i++) g.tick();
+    expect(g.projectile!.y).toBeGreaterThanOrEqual(581);
+    expect(g.projectile!.y).toBeLessThan(596);
+  });
+  it("can plan the pear's final position, and skips it when spent", () => {
+    const g = field();
+    for (const id of WEAPON_IDS) g.inventory[0][id] = id === "pear" ? 1 : 0;
+    const plans = [...planShots(g)];
+    expect(plans.at(-1)?.weapon).toBe("pear");
+    g.inventory[0].pear = 0;
+    expect([...planShots(g)]).toHaveLength(0);
+  });
   it("TNT has a four-second fuse and can be escaped", () => {
     const g = field();
     g.attack("dynamite", 0);
@@ -143,8 +187,8 @@ describe("expanded arsenal", () => {
     expect(g.stats.craters).toBe(5);
     expect(g.worms[2].hp).toBe(100);
   });
-  it("mortar and cluster flights use exactly the live trajectory", () => {
-    for (const kind of ["mortar", "cluster"] as const) {
+  it("mortar, cluster and pear flights use exactly the live trajectory", () => {
+    for (const kind of ["mortar", "cluster", "pear"] as const) {
       const g = field(),
         predicted = simulateShot(g, -0.85, 0.82, kind);
       g.attack(kind, -0.85, 0.82);
@@ -275,12 +319,35 @@ describe("event-driven personality", () => {
       g.tick();
     }
     const steps = g.events.filter((e) => e.type === "step");
-    expect(steps.length).toBeGreaterThan(0);
-    expect(steps.length).toBeLessThan(8);
+    const stride = Math.PI / WALK_CYCLE_RATE;
+    expect(steps.length).toBe(Math.floor(52 / stride));
+    for (const [i, step] of steps.entries()) {
+      expect(step.x).toBeGreaterThanOrEqual(200 + (i + 1) * stride);
+      expect(step.x).toBeLessThan(201 + (i + 1) * stride);
+    }
     g.events = [];
     g.jump();
     for (let i = 0; i < 100; i++) g.tick();
     expect(g.events.some((e) => e.type === "land")).toBe(true);
+    expect(g.events.some((e) => e.type === "step")).toBe(false);
+  });
+  it("does not squeak when sliding or walking into a wall", () => {
+    const g = field();
+    g.active.walk = Math.PI / WALK_CYCLE_RATE - 0.1;
+    g.active.vx = 52;
+    g.tick();
+    expect(g.events.some((e) => e.type === "step")).toBe(false);
+    g.terrain.rectangle(220, 520, 20, 80, 1);
+    for (let i = 0; i < 30; i++) {
+      g.move(1);
+      g.tick();
+    }
+    g.events.length = 0;
+    for (let i = 0; i < 60; i++) {
+      g.move(1);
+      g.tick();
+    }
+    expect(g.events.some((e) => e.type === "step")).toBe(false);
   });
   it("reports a miss, hit, friendly fire and skipped action accurately", () => {
     for (const scenario of ["miss", "hit", "friendly", "skip"] as const) {

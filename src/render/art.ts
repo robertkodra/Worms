@@ -160,6 +160,59 @@ export function wormArt(
   return el;
 }
 
+/** Two poses for a tiny fruit with a very big voice. */
+export function pearArt(singing = false): HTMLCanvasElement {
+  const [el, c] = canvas(96, 96);
+  const ink = "#211538";
+  c.lineCap = c.lineJoin = "round";
+  const draw = (d: string, color: string, border = 0) => {
+    const path = new Path2D(d);
+    if (color) {
+      c.fillStyle = color;
+      c.fill(path);
+    }
+    if (border) {
+      c.strokeStyle = ink;
+      c.lineWidth = border;
+      c.stroke(path);
+    }
+  };
+  c.beginPath();
+  c.ellipse(46, 11, 24, 5, -0.1, 0, Math.PI * 2);
+  c.strokeStyle = ink;
+  c.lineWidth = 9;
+  c.stroke();
+  c.strokeStyle = "#ffec6e";
+  c.lineWidth = 4;
+  c.stroke();
+  draw("M46 35Q46 23 37 21", "", 6);
+  draw("M49 32Q53 13 77 19Q71 34 49 32Z", "#96ef35", 4);
+  draw("M49 32Q58 25 67 24Q62 30 49 32", "#3aaa32");
+  draw(
+    "M48 29C31 29 34 43 23 52C3 74 25 95 48 90C73 95 94 74 73 52C63 42 65 29 48 29Z",
+    "#ffa61c",
+    5,
+  );
+  draw(
+    "M47 32C34 32 36 44 24 55C4 83 63 98 76 63C75 54 62 49 59 39Q56 32 47 32",
+    "#ffe34a",
+  );
+  draw(
+    "M32 52Q40 30 50 36Q43 48 32 52M21 63Q22 54 29 55Q29 62 21 63",
+    "#fffde6",
+  );
+  draw("M24 70q5 -7 12 0q-4 5 -12 0M60 70q5 -7 12 0q-6 5 -12 0", "#ff8668");
+  if (singing) {
+    draw("M29 61q5 -7 10 0M57 61q5 -7 10 0", "", 4.5);
+    draw("M39 70C39 60 57 60 57 70C57 87 39 87 39 70Z", ink);
+    draw("M42 75Q48 70 54 75Q48 83 42 75Z", "#ff6684");
+  } else {
+    draw("M34 58v5M62 58v5", "", 6);
+    draw("M41 67Q48 76 55 67", "", 4);
+  }
+  return el;
+}
+
 export function weaponArt(kind: string): HTMLCanvasElement {
   const [el, c] = canvas(140, 62);
   const ink = "#16132b",
@@ -224,6 +277,20 @@ export function weaponArt(kind: string): HTMLCanvasElement {
     shape("M111 12Q137 16 137 27Q132 38 111 42Z", red);
     shape("M113 32Q129 32 135 26Q131 35 113 39Z", "#c41424", "");
     line("M116 18L125 21M15 15V22M94 14V21", white, 3);
+  } else if (kind === "pear") {
+    c.drawImage(pearArt(), 39, 0, 62, 62);
+    shape(
+      "M28 34V15L44 20V28L34 24V38C34 50 13 48 18 39Q20 34 28 34Z",
+      "#4fe2ec",
+      ink,
+      3.5,
+    );
+    shape(
+      "M108 26V9L121 13V20L113 17V30C113 39 96 39 99 31Q101 26 108 26Z",
+      "#ff97c7",
+      ink,
+      3.5,
+    );
   } else if (kind === "grenade") {
     dot(67, 36, 23, "#262944");
     shape("M48 34Q47 15 68 16Q85 17 86 31Q77 24 48 34Z", "#575f78", "");
@@ -316,6 +383,7 @@ export function weaponArt(kind: string): HTMLCanvasElement {
 
 /** Flight sprites are separate from the equipment illustrations in the dock. */
 export function projectileArt(kind: string): HTMLCanvasElement {
+  if (kind === "pear") return pearArt();
   const [el, c] = canvas(64, 32);
   c.lineWidth = 2;
   c.lineJoin = "round";

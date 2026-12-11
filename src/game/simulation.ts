@@ -9,6 +9,8 @@ import {
 } from "./terrain";
 
 export const STEP = 1 / 60;
+export const WALK_CYCLE_RATE = 0.22;
+const STRIDE = Math.PI / WALK_CYCLE_RATE;
 export const GRAVITY = 390;
 export const TURN_TICKS = 45 * 60;
 export const RETREAT_TICKS = 5 * 60;
@@ -21,6 +23,7 @@ import {
   ProjectileKind,
   WEAPONS,
   BALLISTICS,
+  CHOIR_TICKS,
   createInventory,
 } from "./weapons";
 export type Phase = "aim" | "retreat" | "settle" | "over";
@@ -58,6 +61,7 @@ export interface Projectile {
 export interface GameEvent {
   type:
     | "blast"
+    | "choir"
     | "jump"
     | "damage"
     | "death"
@@ -185,6 +189,24 @@ export function advanceProjectile(
     if (!p.submergedTicks) enterWater();
     else p.submergedTicks++;
   } else p.submergedTicks = 0;
+  // The pear hangs in the air for its solo. Flight previews, CPU plans
+  // and actual turns all use the same timed rise, including under a roof.
+  if (p.kind === "pear" && p.fuse <= CHOIR_TICKS) {
+    if (p.fuse === CHOIR_TICKS) {
+      p.vx = p.vy = 0;
+      p.resting = false;
+      events?.push({
+        type: "choir",
+        weapon: "pear",
+        actor: p.owner,
+        x: p.x,
+        y: p.y,
+      });
+    }
+    const lift = 0.6 * (p.fuse / CHOIR_TICKS) ** 2;
+    if (!terrain.circleCollides(p.x, p.y - lift, 3.2)) p.y -= lift;
+    return p.fuse <= 0 ? { x: p.x, y: p.y, hit: true, ticks: p.age } : null;
+  }
   if (p.resting) {
     const support = terrain.circleContact(p.x, p.y + 0.6, 3.2);
     if (p.y < SEABED_Y - 4 && (!support || support.y > -0.85))
@@ -314,6 +336,7 @@ export class Game {
   }
   private action: { actor: number; weapon?: Weapon; health: number[] } | null =
     null;
+  private walkingId = -1;
   phase: Phase = "aim";
   ticks = 0;
   turnTicks = TURN_TICKS;
@@ -396,6 +419,7 @@ export class Game {
         ...p,
         trail: p.trail.map((t) => ({ ...t })),
       })),
+      ...(this.walkingId !== -1 ? { walkingId: this.walkingId } : {}),
       action: this.action
         ? { ...this.action, health: [...this.action.health] }
         : null,
@@ -470,6 +494,7 @@ export class Game {
   move(direction: number): void {
     const w = this.active;
     if (!this.acting || w.hp <= 0 || !w.grounded) return;
+    this.walkingId = direction ? w.id : -1;
     w.vx = clamp(direction, -1, 1) * 52;
     if (direction) w.facing = Math.sign(direction);
   }
@@ -787,6 +812,7 @@ export class Game {
       type: "blast",
       x,
       y,
+      ...(kind === "pear" ? { weapon: kind } : {}),
       value: radius,
       ...(y >= this.water
         ? { medium: "water" as const, waterLevel: this.water }
@@ -806,7 +832,10 @@ export class Game {
   }
 
   advanceWorm(w: Worm): void {
+    const walking = this.walkingId === w.id && w.grounded;
+    if (this.walkingId === w.id) this.walkingId = -1;
     if (w.hp <= 0) return;
+    const oldX = w.x;
     w.hurt = Math.max(0, w.hurt - STEP);
     const supported = (x: number, y: number) => {
       const contact = this.terrain.bodyContact(x, y);
@@ -906,10 +935,14 @@ export class Game {
         w.grounded = false;
         w.fallStart = w.y;
       } else {
-        const beforeStep = Math.floor(w.walk / 17);
-        w.walk += Math.abs(w.vx) * STEP;
-        if (Math.floor(w.walk / 17) !== beforeStep)
-          this.events.push({ type: "step", x: w.x, y: w.y, actor: w.id });
+        // A squeeze and a stretch each get one squeak. Only count actual
+        // walking, so a shove, a landing or pushing a wall stays silent.
+        if (walking) {
+          const beforeStep = Math.floor(w.walk / STRIDE);
+          w.walk += Math.abs(w.x - oldX);
+          if (Math.floor(w.walk / STRIDE) !== beforeStep)
+            this.events.push({ type: "step", x: w.x, y: w.y, actor: w.id });
+        }
         w.vx *= 0.65;
       }
     } else w.fallStart = Math.min(w.fallStart, w.y);
@@ -1230,7 +1263,13 @@ export function* planShots(game: Game): Generator<ShotPlan, ShotPlan> {
     }
   }
   // Search both directions, including banked grenades, under a fixed budget.
-  for (const weapon of ["rocket", "grenade", "mortar", "cluster"] as const) {
+  for (const weapon of [
+    "rocket",
+    "grenade",
+    "mortar",
+    "cluster",
+    "pear",
+  ] as const) {
     if (game.inventory[actor.team][weapon] === 0) continue;
     for (let degrees = -172; degrees <= -8; degrees += 8) {
       for (let power = 0.34; power <= 1.001; power += 0.11) {

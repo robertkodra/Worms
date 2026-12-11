@@ -1,3 +1,4 @@
+import { Game } from "../src/game/simulation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -147,5 +148,92 @@ describe("bundled spoken reactions", () => {
     await flush();
     expect(context.sources).toHaveLength(0);
     expect(bus.clipsPlayed).toBe(0);
+  });
+});
+
+describe("timed effects", () => {
+  function singingGame() {
+    const game = new Game(41823);
+    game.attack("pear", -1, 0.6);
+    game.projectiles[0].fuse = 90;
+    game.projectiles[0].age = 144;
+    return game;
+  }
+  it("plays the choir once, seeks into the song after a pause and stops at the burst", async () => {
+    const game = singingGame(),
+      bus = new AudioBus();
+    bus.unlock();
+    bus.update(game, "garden");
+    bus.update(game, "garden");
+    await flush();
+    expect(context.sources).toHaveLength(1);
+    expect(context.sources[0].start).toHaveBeenCalledWith(0, 0);
+    bus.suspend();
+    expect(context.sources[0].stop).toHaveBeenCalledOnce();
+    bus.unlock();
+    game.projectiles[0].fuse = 42;
+    bus.update(game, "garden");
+    await flush();
+    expect(context.sources[1].start).toHaveBeenCalledWith(0, 0.8);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    game.projectiles = [];
+    bus.update(game, "garden");
+    expect(context.sources[1].stop).toHaveBeenCalledOnce();
+    expect(bus.choirPlays).toBe(2);
+  });
+  it.each(["mute", "pause", "new game"])(
+    "drops a pending chorus on %s",
+    async (action) => {
+      let resolve!: (value: unknown) => void;
+      vi.stubGlobal("fetch", () => new Promise((r) => (resolve = r)));
+      const bus = new AudioBus();
+      bus.unlock();
+      bus.update(singingGame(), "garden");
+      if (action === "mute") bus.setMuted(true);
+      else if (action === "pause") bus.suspend();
+      else bus.stopScene();
+      resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(16) });
+      await flush();
+      expect(context.sources).toHaveLength(0);
+    },
+  );
+  it("resumes cached lines on the first tap, with the selected pitch", async () => {
+    const bus = new AudioBus();
+    bus.unlock();
+    bus.speak("My go!", 0, "a.wav");
+    await flush();
+    bus.suspend();
+    let release!: () => void;
+    context.resume.mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          release = () => {
+            context.state = "running";
+            r();
+          };
+        }),
+    );
+    bus.setVoicePitch(1.15);
+    bus.speak("My go!", 0, "a.wav");
+    await flush();
+    expect(bus.clipsPlayed).toBe(1);
+    release();
+    await flush();
+    expect(context.sources[1].playbackRate.value).toBe(1.15);
+    expect(context.sources[1].start).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("keeps all four mix settings bounded when recovering preferences", () => {
+    const bus = new AudioBus();
+    bus.setVoicePitch(NaN);
+    bus.setVoiceVolume(-1);
+    bus.setEffectsVolume(2);
+    bus.setMusicVolume(Infinity);
+    expect([
+      bus.voicePitch,
+      bus.voiceVolume,
+      bus.effectsVolume,
+      bus.musicVolume,
+    ]).toEqual([1, 0, 1, 0.54]);
   });
 });

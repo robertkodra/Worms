@@ -21,6 +21,7 @@ const projectileKinds = new Set([
   "rocket",
   "grenade",
   "cluster",
+  "pear",
   "fragment",
   "dynamite",
   "mortar",
@@ -37,6 +38,7 @@ const statuses = new Set<RoomStatus>([
 ]);
 const eventTypes = new Set([
   "blast",
+  "choir",
   "jump",
   "damage",
   "death",

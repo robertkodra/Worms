@@ -1,74 +1,21 @@
+import { CHOIR_TICKS } from "./game/weapons";
 import type { Game, GameEvent } from "./game/simulation";
 
 // Short enough to land between turns. Each line is performed by every voice.
 export const BANTER: Record<string, string[]> = {
-  turn: [
-    "Tiny legs. Big plans!",
-    "Right! Where's the silly button?",
-    "Ooh, pick me! Oh, it's me.",
-    "Stand back! I'm a professional.",
-  ],
-  hit: [
-    "Oh! I meant to do that.",
-    "Special delivery!",
-    "Ha! Who needs thumbs?",
-    "Did you see that?!",
-  ],
-  miss: [
-    "What was that?",
-    "Did you just miss the island?",
-    "Yoo-hoo! I'm over here!",
-    "Ooh, you got the sky!",
-  ],
-  friendly: [
-    "Oops. Same team.",
-    "I'll get you a new hat!",
-    "Sorry! Wrong worm!",
-    "Can we pretend that didn't happen?",
-  ],
-  skip: [
-    "I'm on my lunch break.",
-    "Just checking the soil.",
-    "After you. No, really!",
-    "Quiet! I'm a potato.",
-  ],
-  utility: [
-    "Ta-da!",
-    "Try reaching me now!",
-    "Mind the gap!",
-    "Bet you can't do that!",
-  ],
-  heal: [
-    "Oh, that's better!",
-    "Medic! Oh wait, that's me.",
-    "All patched up!",
-    "It's a strawberry one!",
-  ],
-  hurt: [
-    "Oi! My good side!",
-    "Ow! I was using that!",
-    "Hey! Watch the hair!",
-    "Excuse me?!",
-  ],
-  splash: [
-    "Ten out of ten!",
-    "Ooh, belly flop!",
-    "Somebody get a towel!",
-    "Was that the deep end?",
-  ],
-  jump: ["Woo-hoo!", "Look! No feet!", "Up we go!", "To the moon!"],
-  hurry: [
-    "Tick tock, tiny clock!",
-    "Quick! Think of something!",
-    "Is it ticking faster?",
-    "I'm thinking! I'm thinking!",
-  ],
-  win: [
-    "We won?! We won!",
-    "Right. Who brought snacks?",
-    "Tiny victory dance!",
-    "Best. Day. Ever!",
-  ],
+  turn: ["My go!", "Right then!", "Out the way!", "Who, me?!"],
+  hit: ["Nailed it!", "Post for you!", "Ha! No thumbs!", "Did you see that?!"],
+  miss: ["What was that?", "Missed a bit!", "I'm over here!", "Nice sky!"],
+  friendly: ["Same team!", "My best hat!", "Wrong worm!", "Oopsie!"],
+  skip: ["Lunch break!", "Just resting.", "You first!", "I'm a potato."],
+  utility: ["Ta-da!", "Catch me now!", "Mind the gap!", "Magic!"],
+  heal: ["Much better!", "All fixed!", "Good as new!", "Strawberry!"],
+  hurt: ["Ow!", "Oof!", "My ear!", "Oi!"],
+  splash: ["Ten out of ten!", "Belly flop!", "Towel!", "Nice dive!"],
+  jump: ["Whee!", "No feet!", "Hup!", "Woo-hoo!"],
+  hurry: ["Tick, tock!", "Quick, quick!", "Any day now!", "I'm thinking!"],
+  panic: ["Oh crumbs!", "Eek!", "Not here!", "Uh-oh!"],
+  win: ["We won?!", "Snack time!", "Victory jig!", "I did it!"],
 };
 
 export type VoiceLine = { actor: number; line: string; url: string };
@@ -84,7 +31,7 @@ export function voiceLine(
   return {
     actor,
     line: BANTER[key][number],
-    url: `./audio/voices/${role}/${key}-${number}.wav`,
+    url: `./audio/voices/${role}/${key}-${number}.wav?v=2`,
   };
 }
 
@@ -112,11 +59,51 @@ export class Banter {
   private hurryTurn = -1;
   private jumpTurn = -1;
   private lastJump = -Infinity;
+  private panicTurn = -1;
+  private tooSoon = -Infinity;
+
+  private alarm(game: Game, now: number) {
+    if (game.turn === this.panicTurn || now - this.last < 1250) return;
+    for (const p of game.projectiles) {
+      if (
+        p.submergedTicks ||
+        !["grenade", "dynamite", "cluster", "pear"].includes(p.kind)
+      )
+        continue;
+      // Give a nearby worm time to squeal before the chorus or the impact.
+      const left = p.fuse - (p.kind === "pear" ? CHOIR_TICKS : 0);
+      if (left > 82 || left < 49) continue;
+      let nearest = 94,
+        actor = -1;
+      for (const w of game.worms) {
+        if (!w.hp) continue;
+        const d = Math.hypot(w.x - p.x, w.y - 10 - p.y);
+        if (d < nearest) {
+          actor = w.id;
+          nearest = d;
+        }
+      }
+      if (actor !== -1) {
+        this.panicTurn = game.turn;
+        return { type: "panic" as const, actor };
+      }
+    }
+  }
 
   react(game: Game, events: GameEvent[], now: number): VoiceLine | undefined {
     const event = chatterEvent(events);
+    if (
+      events.some((e) => e.type === "choir") ||
+      game.projectiles.some((p) => p.kind === "pear" && p.fuse <= CHOIR_TICKS)
+    )
+      return;
+    if (events.some((e) => e.type === "blast" && e.weapon === "pear"))
+      this.tooSoon = now + 350;
+    if (now < this.tooSoon && event?.type !== "result") return;
+    const warning = event ? undefined : this.alarm(game, now);
     let key: string;
     if (event) key = chatterKey(event);
+    else if (warning) key = warning.type;
     else if (
       game.mode !== "practice" &&
       game.phase === "aim" &&
@@ -135,13 +122,19 @@ export class Banter {
     const spacing =
       key === "win"
         ? 0
-        : key === "turn"
-          ? 8000
-          : key === "jump" || key === "hurry"
-            ? 4500
-            : 2400;
+        : key === "panic"
+          ? 1250
+          : key === "hurt"
+            ? 1070
+            : key === "turn"
+              ? 8000
+              : key === "jump" || key === "hurry"
+                ? 4500
+                : 2400;
     if (now - this.last < spacing) return;
-    let worm = game.worms.find((w) => w.id === event?.actor) ?? game.active;
+    let worm =
+      game.worms.find((w) => w.id === (warning?.actor ?? event?.actor)) ??
+      game.active;
     if (key === "win") {
       const winner = game.worms.find((w) => w.team === game.winner && w.hp > 0);
       if (!winner) return;

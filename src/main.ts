@@ -19,7 +19,6 @@ import {
   ShotPlan,
   planShots,
   clamp,
-  GameEvent,
 } from "./game/simulation";
 import { WEAPON_IDS, QUICK_DEFAULT, CATEGORIES } from "./game/weapons";
 import { planMovement, executeMove, Route } from "./game/ai";
@@ -82,6 +81,8 @@ const online = lobby.client;
 function connectionChanged(status: OnlineStatus, message: string) {
   const ended = status === "left" || status === "error";
   if (status !== "playing") cancelInput();
+  if (status === "opponent-away" || status === "reconnecting")
+    audio.stopScene();
   if (game.phase === "over") {
     el("rematch-note").textContent = status === "playing" ? "" : message;
     el<HTMLButtonElement>("rematch-button").disabled = !online.connected;
@@ -173,6 +174,9 @@ function storeSettings(): void {
         muted: audio.muted,
         voices: audio.voicesEnabled,
         voiceVolume: audio.voiceVolume,
+        voicePitch: audio.voicePitch,
+        effectsVolume: audio.effectsVolume,
+        musicVolume: audio.musicVolume,
         reduced: scene.reducedMotion,
         bindings,
       }),
@@ -187,6 +191,9 @@ try {
   bindings = readBindings(saved.bindings);
   audio.setMuted(saved.muted === true);
   audio.setVoices(saved.voices !== false);
+  audio.setVoicePitch(saved.voicePitch);
+  audio.setEffectsVolume(saved.effectsVolume);
+  audio.setMusicVolume(saved.musicVolume);
   audio.setVoiceVolume(
     typeof saved.voiceVolume === "number" ? saved.voiceVolume : 0.7,
   );
@@ -201,9 +208,21 @@ function syncSettings(): void {
   );
   el<HTMLInputElement>("sound-setting").checked = !audio.muted;
   el<HTMLInputElement>("voice-setting").checked = audio.voicesEnabled;
+  el<HTMLInputElement>("voice-pitch").value = String(
+    Math.round(audio.voicePitch * 100),
+  );
+  el("pitch-value").textContent = Math.round(audio.voicePitch * 100) + "%";
   el<HTMLInputElement>("voice-volume").value = String(
     Math.round(audio.voiceVolume * 100),
   );
+  el<HTMLInputElement>("effects-volume").value = String(
+    Math.round(audio.effectsVolume * 100),
+  );
+  el<HTMLInputElement>("music-volume").value = String(
+    Math.round(audio.musicVolume * 100),
+  );
+  for (const id of ["test-steps", "test-pear"])
+    el<HTMLButtonElement>(id).disabled = audio.muted || !audio.effectsVolume;
   el("title-sound").innerHTML = svg(audio.muted ? "muted" : "sound");
   el("title-sound").setAttribute(
     "aria-label",
@@ -218,7 +237,7 @@ function syncSettings(): void {
       ? "Voices off. Captions stay on."
       : !audio.voiceVolume
         ? "Raise the voice volume to listen."
-        : "Meet the crew. Try a few voices!";
+        : "Preview the crew and their sound effects.";
   el<HTMLInputElement>("motion-setting").checked = scene.reducedMotion;
 }
 syncSettings();
@@ -237,7 +256,7 @@ el("title-screen").addEventListener(
   "click",
   (event) => {
     const button = (event.target as Element).closest("button");
-    if (!button || button.id === "title-sound" || button.id === "test-voice")
+    if (!button || button.id === "title-sound" || button.id.startsWith("test-"))
       return;
     audio.menuCue(button.id === "menu-back" || button.id === "wait-cancel");
   },
@@ -278,7 +297,7 @@ function updatePreview() {
 
 function showMenuView(view: MenuView): void {
   const previous = menuView;
-  if (previous === "options") audio.stopVoices();
+  if (previous === "options") audio.stopScene();
   if (previous === "waiting" && view !== "waiting") lobby.leave();
   cancelInput();
   menuView = view;
@@ -341,7 +360,7 @@ function pause(): void {
   el<HTMLDialogElement>("pause-dialog").showModal();
 }
 function resume(): void {
-  audio.stopVoices();
+  audio.stopScene();
   closeDialogs();
   paused = false;
   cancelInput();
@@ -501,7 +520,7 @@ function start(
     ? "garden"
     : (el<HTMLSelectElement>("theme-input").value as Theme);
   scene.setTheme(theme);
-  audio.stopVoices();
+  audio.stopScene();
   game =
     restored ??
     new Game(
@@ -563,7 +582,7 @@ function start(
 function selectWeapon(next: Weapon): void {
   if (!canAct()) return;
   gameCanvas.focus();
-  audio.itemCue();
+  audio.itemCue(next);
   weapon = next;
   charging = false;
   charge = 0;
@@ -861,6 +880,7 @@ el("title-sound").onclick = el("sound-button").onclick = () => {
 };
 el<HTMLInputElement>("sound-setting").onchange = (e) => {
   audio.setMuted(!(e.target as HTMLInputElement).checked);
+  if (!audio.muted) audio.menuCue(false);
   syncSettings();
   storeSettings();
 };
@@ -966,12 +986,42 @@ const samples = [
   voiceLine("turn", 0, 5),
 ];
 let sampleIndex = 0;
-el("test-voice").onclick = () => {
-  const sample = samples[sampleIndex++ % samples.length];
+function audition(sample: VoiceLine) {
   const name = DEFAULT_NAMES[Math.floor(sample.actor / 3)][sample.actor % 3];
   el("voice-note").textContent = name + " · “" + sample.line + "”";
   audio.unlock();
+  audio.stopScene();
   audio.speak(sample.line, sample.actor, sample.url);
+}
+el("test-voice").onclick = () =>
+  audition(samples[sampleIndex++ % samples.length]);
+el<HTMLInputElement>("voice-pitch").oninput = (e) => {
+  audio.setVoicePitch(Number((e.target as HTMLInputElement).value) / 100);
+  syncSettings();
+  storeSettings();
+};
+el<HTMLInputElement>("voice-pitch").onchange = () => {
+  if (!el<HTMLButtonElement>("test-voice").disabled)
+    audition(samples[Math.max(0, sampleIndex - 1) % samples.length]);
+};
+for (const kind of ["steps", "pear"] as const) {
+  el("test-" + kind).onclick = () => {
+    el("voice-note").textContent =
+      kind === "steps"
+        ? "Pip · A little wiggle"
+        : "Choir Pear · The grand finale";
+    audio.preview(kind);
+  };
+}
+el<HTMLInputElement>("effects-volume").oninput = (e) => {
+  audio.setEffectsVolume(Number((e.target as HTMLInputElement).value) / 100);
+  syncSettings();
+  storeSettings();
+};
+el<HTMLInputElement>("music-volume").oninput = (e) => {
+  audio.setMusicVolume(Number((e.target as HTMLInputElement).value) / 100);
+  syncSettings();
+  storeSettings();
 };
 el<HTMLInputElement>("voice-volume").oninput = (e) => {
   audio.setVoiceVolume(Number((e.target as HTMLInputElement).value) / 100);
@@ -1355,7 +1405,7 @@ window.addEventListener("blur", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    audio.stopVoices();
+    audio.stopScene();
     scene.stopSpeaking();
     wasHidden = true;
     cancelInput();
@@ -1368,6 +1418,9 @@ document.addEventListener("visibilitychange", () => {
     )
       pause();
   } else if (wasHidden) {
+    // Drop accumulated one-shots. The current fuse and choir can resume in place.
+    if (isOnline()) game.events = [];
+    if (running && !paused && !arsenalOpen && !audio.muted) audio.unlock();
     lastTime = performance.now();
     wasHidden = false;
   }
@@ -1490,11 +1543,23 @@ function frame(time: number): void {
         );
     } else advanceLocal(dt);
   }
-  for (const event of game.events) {
-    scene.event(event);
-    audio.event(event);
-  }
-  if (!paused && !arsenalOpen && !document.hidden) {
+  for (const event of game.events) scene.event(event);
+  if (
+    !paused &&
+    !arsenalOpen &&
+    !document.hidden &&
+    (!isOnline() || online.connected || game.phase === "over")
+  ) {
+    audio.update(game, theme);
+    for (const event of game.events) {
+      const pan =
+        (scene.worldToScreen(event.x, event.y).x /
+          Math.max(1, field.clientWidth) -
+          0.5) *
+        1.12;
+      audio.event(event, pan);
+      if (event.type === "choir") scene.stopSpeaking();
+    }
     const chatter = banter.react(game, game.events, time);
     if (chatter) say(chatter);
   }
@@ -1634,8 +1699,13 @@ const readMatch = () => ({
     muted: audio.muted,
     voices: audio.voicesEnabled,
     voiceVolume: audio.voiceVolume,
+    voicePitch: audio.voicePitch,
     voicePlayback: audio.voiceState,
     clipsPlayed: audio.clipsPlayed,
+    choirPlays: audio.choirPlays,
+    stepsPlayed: audio.stepsPlayed,
+    musicVolume: audio.musicVolume,
+    effectsVolume: audio.effectsVolume,
   },
   layout: game.terrain.layout,
   seed: game.seed,
