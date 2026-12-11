@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Credits — Burrow Brawl</title>
+    <style>
+      body {
+        font:
+          16px/1.7 system-ui,
+          sans-serif;
+        background: #142b34;
+        color: #eee9d1;
+        max-width: 680px;
+        margin: 10vh auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 36px;
+        line-height: 1.1;
+      }
+      h2 {
+        font-size: 19px;
+        margin-top: 32px;
+      }
+      a {
+        color: #bfe7b6;
+      }
+      li {
+        margin: 8px 0;
+      }
+      small {
+        color: #afc4ba;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="./">← Back to the game</a>
+    <h1>Burrow Brawl</h1>
+    <p>
+      An independent game inspired by classic turn-based artillery games. Burrow
+      Brawl is unaffiliated with Team17 or the Worms franchise.
+    </p>
+    <h2>Art and sound</h2>
+    <p>
+      We created the title art and three distant landscapes with OpenAI image
+      generation. Canvas 2D draws the crews, terrain, equipment and effects
+      during play. The sound effects and dialogue were created for this game.
+    </p>
+    <h2>Character voices</h2>
+    <p>
+      The crews have 48 original lines in three synthetic voices. We used
+      Kokoro-82M v1.0 locally, shaped the pitch and timing for each role and
+      bundled the finished clips. See the
+      <a href="./licenses/kokoro.txt">model license</a> and
+      <a href="./audio/voices/manifest.json">voice asset record</a>.
+    </p>
+    <h2>Libraries and typefaces</h2>
+    <ul>
+      <li>
+        PeerJS and its browser dependencies —
+        <a href="./licenses/peerjs.txt">license notices</a>.
+      </li>
+      <li>
+        QR Code Generator by Kazuhiko Arase —
+        <a href="./licenses/qr-code-generator.txt">MIT license</a>.
+      </li>
+      <li>
+        DM Sans Project Authors —
+        <a href="./licenses/dm-sans.txt">SIL Open Font License 1.1</a>.
+      </li>
+      <li>
+        Lilita One by Juan Montoreano —
+        <a href="./licenses/lilita-one.txt">SIL Open Font License 1.1</a>.
+      </li>
+    </ul>
+    <p>
+      <small
+        >Fonts and spoken quips are bundled locally. Effects are synthesized in
+        the browser. Captions remain available when sound is muted.</small
+      >
+    </p>
+  </body>
+</html>

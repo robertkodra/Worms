@@ -1,0 +1,886 @@
+{
+  "model": "onnx-community/Kokoro-82M-v1.0-ONNX",
+  "profiles": {
+    "scout": {
+      "voice": "af_bella",
+      "pitch": 1.32,
+      "speed": 0.94
+    },
+    "pip": {
+      "voice": "am_puck",
+      "pitch": 1.58,
+      "speed": 0.82
+    },
+    "prof": {
+      "voice": "bm_george",
+      "pitch": 1.71,
+      "speed": 0.81
+    }
+  },
+  "clips": [
+    {
+      "file": "scout/turn-0.wav",
+      "text": "Tiny legs. Big plans!",
+      "seconds": 1.357,
+      "sha256": "59e336b08846e709d3ef9d6d663dc28969c4f88d06242591f3ac37a391842138"
+    },
+    {
+      "file": "scout/turn-1.wav",
+      "text": "Right! Where's the silly button?",
+      "seconds": 1.432,
+      "sha256": "cd68258143b0e30e3b41cef177cfcf7a9fbf2d3f358146c61c1f091660e3f2b9"
+    },
+    {
+      "file": "scout/turn-2.wav",
+      "text": "Ooh, pick me! Oh, it's me.",
+      "seconds": 1.458,
+      "sha256": "e77656dd6fe3970dad7ed366126b60a200b11329d368899130ac5f05fde4ebc8"
+    },
+    {
+      "file": "scout/turn-3.wav",
+      "text": "Stand back! I'm a professional.",
+      "seconds": 1.484,
+      "sha256": "e5940049304a55cbef47a123c6296af0ae1950c8c0f664fa1718d7cde0739e58"
+    },
+    {
+      "file": "scout/hit-0.wav",
+      "text": "Oh! I meant to do that.",
+      "seconds": 1.171,
+      "sha256": "9f71e469b6941b3ff02464ef5652795d931afec83fdcf3611c38fb4645a7a978"
+    },
+    {
+      "file": "scout/hit-1.wav",
+      "text": "Special delivery!",
+      "seconds": 0.763,
+      "sha256": "32042fdcecd725157b82430d7c617af31a8c9c8a968a155f97429d0a8f035ae0"
+    },
+    {
+      "file": "scout/hit-2.wav",
+      "text": "Ha! Who needs thumbs?",
+      "seconds": 1.069,
+      "sha256": "fdcfefe6e9d362bae8db0496b1682a353964e98b9746803eeb2723e025bbb88b"
+    },
+    {
+      "file": "scout/hit-3.wav",
+      "text": "Did you see that?!",
+      "seconds": 0.699,
+      "sha256": "c38ac83df9819eafb3794f6d0e4c6dad26223a9f360f9ccba4d3e6b35a652ced"
+    },
+    {
+      "file": "scout/miss-0.wav",
+      "text": "What was that?",
+      "seconds": 0.648,
+      "sha256": "8a4147dc052fc22e94412ccd44ff891fed9f0222a9b8518043044cb17799a759"
+    },
+    {
+      "file": "scout/miss-1.wav",
+      "text": "Did you just miss the island?",
+      "seconds": 1.162,
+      "sha256": "aea3d9df71488398f0048e7091843febe2297af7210eafef612dba5fa5635f01"
+    },
+    {
+      "file": "scout/miss-2.wav",
+      "text": "Yoo-hoo! I'm over here!",
+      "seconds": 1.212,
+      "sha256": "eb081895355ab534cbc31ad395170b0e0c9a36de90bae891aa9b70f7154606c0"
+    },
+    {
+      "file": "scout/miss-3.wav",
+      "text": "Ooh, you got the sky!",
+      "seconds": 1.016,
+      "sha256": "999ac2a7e6aadd5132ff8584a808bd7c66932701ee4ec0ca1e362b33381b1342"
+    },
+    {
+      "file": "scout/friendly-0.wav",
+      "text": "Oops. Same team.",
+      "seconds": 1.044,
+      "sha256": "6e5027c15a010fed4fb6d87bbb573b217a0e66ea605aed66aa0718a3bb8856ae"
+    },
+    {
+      "file": "scout/friendly-1.wav",
+      "text": "I'll get you a new hat!",
+      "seconds": 0.851,
+      "sha256": "3f8dd447a34e37cccf5982c64feafd8a6cbb9d5be89f29050ae4d5b019a77c4d"
+    },
+    {
+      "file": "scout/friendly-2.wav",
+      "text": "Sorry! Wrong worm!",
+      "seconds": 1.087,
+      "sha256": "95267a49afd7a5f715408e2120e82e531ddbb09e9fc34a1731dcf3951674c0e5"
+    },
+    {
+      "file": "scout/friendly-3.wav",
+      "text": "Can we pretend that didn't happen?",
+      "seconds": 1.375,
+      "sha256": "171afbb5683d0a30d8654839ba88ee08e30d5bbd9ff6cda7881ef66adc07ad47"
+    },
+    {
+      "file": "scout/skip-0.wav",
+      "text": "I'm on my lunch break.",
+      "seconds": 0.959,
+      "sha256": "d0148d692662677e3fd5d44839daf902076d52b515c651b3ea613b8ea01a786f"
+    },
+    {
+      "file": "scout/skip-1.wav",
+      "text": "Just checking the soil.",
+      "seconds": 0.917,
+      "sha256": "8d52ab6a30ed9e6e84564baa62af805ffff76b432ebc73cc6081efb47a30de80"
+    },
+    {
+      "file": "scout/skip-2.wav",
+      "text": "After you. No, really!",
+      "seconds": 1.217,
+      "sha256": "80e1b5c2ad218c8ed4bca14d8c358327229496def12e727b7b1ebdb205adf2ac"
+    },
+    {
+      "file": "scout/skip-3.wav",
+      "text": "Quiet! I'm a potato.",
+      "seconds": 1.192,
+      "sha256": "db8b3d726161590a0df79d8b35c487c68fe42c020e7e9e7759ecae48cc71e5d7"
+    },
+    {
+      "file": "scout/utility-0.wav",
+      "text": "Ta-da!",
+      "seconds": 0.493,
+      "sha256": "a789b22ebaa572b71cd914a480b438112db95536805749e9b64169176ff9f60b"
+    },
+    {
+      "file": "scout/utility-1.wav",
+      "text": "Try reaching me now!",
+      "seconds": 0.866,
+      "sha256": "57b5ce4a11ded3964044f5c16296fb4ac6b58cb775bcdbf5883cf15f0654d01d"
+    },
+    {
+      "file": "scout/utility-2.wav",
+      "text": "Mind the gap!",
+      "seconds": 0.65,
+      "sha256": "305f9f99667d631709ea15bfcf0bec2d19eb58c121338cccd235252602b2adc3"
+    },
+    {
+      "file": "scout/utility-3.wav",
+      "text": "Bet you can't do that!",
+      "seconds": 0.855,
+      "sha256": "32486ec8aa3306e686e5a1bd61f7e3cf465aace871ad5d91d48e8aac84a1b7e6"
+    },
+    {
+      "file": "scout/heal-0.wav",
+      "text": "Oh, that's better!",
+      "seconds": 0.827,
+      "sha256": "5465416ec5f70cf3018b2f841e81286ea32c06a1ae4b120d8b95662c281791c6"
+    },
+    {
+      "file": "scout/heal-1.wav",
+      "text": "Medic! Oh wait, that's me.",
+      "seconds": 1.343,
+      "sha256": "6530978b012ee3a41350c3c7652d864de3e8ed457cd38e794bc97000423262d9"
+    },
+    {
+      "file": "scout/heal-2.wav",
+      "text": "All patched up!",
+      "seconds": 0.695,
+      "sha256": "2c101585e8ab1d40b690cd435633ad131572538deb11a67ad1ac65ac2f5ce533"
+    },
+    {
+      "file": "scout/heal-3.wav",
+      "text": "It's a strawberry one!",
+      "seconds": 0.87,
+      "sha256": "e756c50e04b00b988d65f63a3a8b108fe90841f0637a0f9e522ac8ef9235262d"
+    },
+    {
+      "file": "scout/hurt-0.wav",
+      "text": "Oi! My good side!",
+      "seconds": 0.903,
+      "sha256": "a1a5f5afc112de059c3c314830838252c4d566404efb26defb2fe6015126f862"
+    },
+    {
+      "file": "scout/hurt-1.wav",
+      "text": "Ow! I was using that!",
+      "seconds": 1.079,
+      "sha256": "a146e28ccf8292f613b6fa08db34360400e39e66777df2bc65cff3daff13d2ed"
+    },
+    {
+      "file": "scout/hurt-2.wav",
+      "text": "Hey! Watch the hair!",
+      "seconds": 0.87,
+      "sha256": "0f90c6a8219041057fb23aedb9e2907fc13545ab1b2a18a528598f2d0ea3cdda"
+    },
+    {
+      "file": "scout/hurt-3.wav",
+      "text": "Excuse me?!",
+      "seconds": 0.652,
+      "sha256": "789ca5051094e325fc4d5e9e4d36f3142bfb2902c3b94754d8a1645e682398f0"
+    },
+    {
+      "file": "scout/splash-0.wav",
+      "text": "Ten out of ten!",
+      "seconds": 0.703,
+      "sha256": "bcfa70a8f84f81a2311623a42855be2931a24a1af8090e126f803a19e5928cdd"
+    },
+    {
+      "file": "scout/splash-1.wav",
+      "text": "Ooh, belly flop!",
+      "seconds": 0.791,
+      "sha256": "7cd491ce24036e98f8b172c9120ac1f7a43e3df7175bb1275fe51a931f626aa4"
+    },
+    {
+      "file": "scout/splash-2.wav",
+      "text": "Somebody get a towel!",
+      "seconds": 0.932,
+      "sha256": "962c206a6c5ddb20595712642c5abd258411c39f7678b4b61a3b1793416ae038"
+    },
+    {
+      "file": "scout/splash-3.wav",
+      "text": "Was that the deep end?",
+      "seconds": 0.895,
+      "sha256": "1859157c04013de093cbba61e632ec5f37a9299e4a3eee3f1c9b07df97763bb0"
+    },
+    {
+      "file": "scout/jump-0.wav",
+      "text": "Woo-hoo!",
+      "seconds": 0.515,
+      "sha256": "7e71fddf0702398b3c67c410fd0bd8e760b1d3ca046ffd224d3683f74b8f18e6"
+    },
+    {
+      "file": "scout/jump-1.wav",
+      "text": "Look! No feet!",
+      "seconds": 0.848,
+      "sha256": "86c72a2ac6ef74c98139f559a7a072e04af77adf8ac2ebf40ef141fda36852ef"
+    },
+    {
+      "file": "scout/jump-2.wav",
+      "text": "Up we go!",
+      "seconds": 0.6,
+      "sha256": "0a9ca0fd660110f932382ed9f5a36484edfc82d608740bfd9b52365f4fb5f196"
+    },
+    {
+      "file": "scout/jump-3.wav",
+      "text": "To the moon!",
+      "seconds": 0.595,
+      "sha256": "f2c5350263a9c635ff45e2a0a9eed773f4b25faf9d16c39fdeb3d9ed729837dc"
+    },
+    {
+      "file": "scout/hurry-0.wav",
+      "text": "Tick tock, tiny clock!",
+      "seconds": 1.164,
+      "sha256": "84c6457618407ca7116472438b1e192b7230521cbbe451304cbda26c08b157de"
+    },
+    {
+      "file": "scout/hurry-1.wav",
+      "text": "Quick! Think of something!",
+      "seconds": 0.986,
+      "sha256": "fae8c2e0a4c1ebf7cddb2bcd843ff6691779679d7e6fdc3c01ed5df3d9e1209e"
+    },
+    {
+      "file": "scout/hurry-2.wav",
+      "text": "Is it ticking faster?",
+      "seconds": 0.939,
+      "sha256": "8bfd22f25fd6744603349777642fa0182effcb64f79e6a5b64d6f5bc27beca65"
+    },
+    {
+      "file": "scout/hurry-3.wav",
+      "text": "I'm thinking! I'm thinking!",
+      "seconds": 1.204,
+      "sha256": "9321cbcf5af1d79ed71eaae9e0aca09948209290161ce670b6a92b4d02c30143"
+    },
+    {
+      "file": "scout/win-0.wav",
+      "text": "We won?! We won!",
+      "seconds": 1.054,
+      "sha256": "bfbaceb6f5e51990644d08e226388099f3d66f117909d94f6e9357cdabe289e8"
+    },
+    {
+      "file": "scout/win-1.wav",
+      "text": "Right. Who brought snacks?",
+      "seconds": 1.259,
+      "sha256": "6672f1babb589df8a81996fd2e1868feacd3644baa0e7bf68f16aef51ca1fdd5"
+    },
+    {
+      "file": "scout/win-2.wav",
+      "text": "Tiny victory dance!",
+      "seconds": 1.013,
+      "sha256": "1ccd65bf9697dd2915b1bacb4ff328d9f364ebdaf99b6c031d567327afab3e36"
+    },
+    {
+      "file": "scout/win-3.wav",
+      "text": "Best. Day. Ever!",
+      "seconds": 1.072,
+      "sha256": "9f67825d5878c95989f0c5727ea3e7fb2b924f41de309228f585a907288c34ee"
+    },
+    {
+      "file": "pip/turn-0.wav",
+      "text": "Tiny legs. Big plans!",
+      "seconds": 1.262,
+      "sha256": "a1bc0d94df114569967f09502f9f996c950651f2bb311c072d435fcfe2b790c2"
+    },
+    {
+      "file": "pip/turn-1.wav",
+      "text": "Right! Where's the silly button?",
+      "seconds": 1.127,
+      "sha256": "45ddcc161478a53857a991a1aae7f19c9c75ee6e0ff5d1126f45b5f37887bb41"
+    },
+    {
+      "file": "pip/turn-2.wav",
+      "text": "Ooh, pick me! Oh, it's me.",
+      "seconds": 1.082,
+      "sha256": "e214c484555f8997dd97045b7d637bfc7536afb6d7d46d392d4cd6dcae615567"
+    },
+    {
+      "file": "pip/turn-3.wav",
+      "text": "Stand back! I'm a professional.",
+      "seconds": 1.276,
+      "sha256": "5c77d267c2fa98ee3186262c2704d33c55bf96925f087f4b29c29e0d47f2e217"
+    },
+    {
+      "file": "pip/hit-0.wav",
+      "text": "Oh! I meant to do that.",
+      "seconds": 0.818,
+      "sha256": "a85b2a4695ac2af746fed71fbdb3011037caf83bfd6d60b265bd744f0d35c616"
+    },
+    {
+      "file": "pip/hit-1.wav",
+      "text": "Special delivery!",
+      "seconds": 0.755,
+      "sha256": "39ed07b842ac6337e324ec8283a528949cb18c043d336f9a26ca96819eb98571"
+    },
+    {
+      "file": "pip/hit-2.wav",
+      "text": "Ha! Who needs thumbs?",
+      "seconds": 0.859,
+      "sha256": "968f8c2731bcb4aba0696ed78f897c64fe5255c8b05e84125fd31c0e67724b72"
+    },
+    {
+      "file": "pip/hit-3.wav",
+      "text": "Did you see that?!",
+      "seconds": 0.684,
+      "sha256": "13e567107df786517665fa9d308608d30a97017f3930f09f0e1d264f666b92f0"
+    },
+    {
+      "file": "pip/miss-0.wav",
+      "text": "What was that?",
+      "seconds": 0.649,
+      "sha256": "f7c39cac8352a0c19424c11cbf3dba11b5bbe792716226f35fd9db9a87f5ad9d"
+    },
+    {
+      "file": "pip/miss-1.wav",
+      "text": "Did you just miss the island?",
+      "seconds": 1.032,
+      "sha256": "3ae6ed13607f4bcb110f52886082e624d4268e5579df07c64ceab1aa6c2f8ed5"
+    },
+    {
+      "file": "pip/miss-2.wav",
+      "text": "Yoo-hoo! I'm over here!",
+      "seconds": 0.936,
+      "sha256": "de3a5e8125640462206962528beb288e1e3805b9f0542ee15d6c31b8214ee122"
+    },
+    {
+      "file": "pip/miss-3.wav",
+      "text": "Ooh, you got the sky!",
+      "seconds": 0.848,
+      "sha256": "097d3e325a1cc77de93ce2c5e17709ff150b942e5aeed8b236d67ba5478ae32a"
+    },
+    {
+      "file": "pip/friendly-0.wav",
+      "text": "Oops. Same team.",
+      "seconds": 0.772,
+      "sha256": "fbceaab2fa7bf23a7542261494e276ea8dd3b9b2aeaf4d3a7a129a1d0d3df2bd"
+    },
+    {
+      "file": "pip/friendly-1.wav",
+      "text": "I'll get you a new hat!",
+      "seconds": 0.774,
+      "sha256": "1284b0ceebb5fcba17e1728f6103d69a01b4447355a3e77fa13f0118af3e447b"
+    },
+    {
+      "file": "pip/friendly-2.wav",
+      "text": "Sorry! Wrong worm!",
+      "seconds": 0.758,
+      "sha256": "026873b7ae0d4ca2bc1d3019c040fcf5af1e4a2a93e0d5d6628e5365bcf161b3"
+    },
+    {
+      "file": "pip/friendly-3.wav",
+      "text": "Can we pretend that didn't happen?",
+      "seconds": 1.186,
+      "sha256": "b2bb7f37c31bc9f1ad89834293cfdd387b4aef903c9689c54cb30838f505d6c0"
+    },
+    {
+      "file": "pip/skip-0.wav",
+      "text": "I'm on my lunch break.",
+      "seconds": 0.856,
+      "sha256": "4eaf7aea754cc6ea302d09d5b9fb6c694f9b34378ef5cbdb4ad88c1b70f63bbe"
+    },
+    {
+      "file": "pip/skip-1.wav",
+      "text": "Just checking the soil.",
+      "seconds": 0.817,
+      "sha256": "413efaf9a3a571e353b26aace70468b76d788dec9e1f5b90c1c62d7cb347811c"
+    },
+    {
+      "file": "pip/skip-2.wav",
+      "text": "After you. No, really!",
+      "seconds": 0.918,
+      "sha256": "38e102b153ecd9ca912ef25ef9ad8a0f82d0ad1a8925e1f1aa1d0159799cc5b9"
+    },
+    {
+      "file": "pip/skip-3.wav",
+      "text": "Quiet! I'm a potato.",
+      "seconds": 0.933,
+      "sha256": "6645943fbb75fdef7fb69665374dd04c7986d1972f8d9fcdd97e83e4af9611a0"
+    },
+    {
+      "file": "pip/utility-0.wav",
+      "text": "Ta-da!",
+      "seconds": 0.509,
+      "sha256": "bd0861d9ac7aaf65b2c331dc17de26300b29d5e2597a8def0dcc04fd97ec1372"
+    },
+    {
+      "file": "pip/utility-1.wav",
+      "text": "Try reaching me now!",
+      "seconds": 0.848,
+      "sha256": "9062b03227af37c3ea47b75e115e4eab73415840a5f049a9c65d140f83b9a0fb"
+    },
+    {
+      "file": "pip/utility-2.wav",
+      "text": "Mind the gap!",
+      "seconds": 0.597,
+      "sha256": "8a913fa645d9ed55f13168bcff881e4657b7f187e6cd499b7b91c4f2a0f75926"
+    },
+    {
+      "file": "pip/utility-3.wav",
+      "text": "Bet you can't do that!",
+      "seconds": 0.777,
+      "sha256": "d30b16bf11600c2723db703b053ba193181e2586e369795b0a5b9779ea32e21a"
+    },
+    {
+      "file": "pip/heal-0.wav",
+      "text": "Oh, that's better!",
+      "seconds": 0.665,
+      "sha256": "35de96cc638f5993b2e033c8b37f8df73b27b4b7272930dd0c6c219301650b69"
+    },
+    {
+      "file": "pip/heal-1.wav",
+      "text": "Medic! Oh wait, that's me.",
+      "seconds": 0.977,
+      "sha256": "99ca7ea679392837448849d3d0d5d8637d725f5bd0062d3d848920744829c8c3"
+    },
+    {
+      "file": "pip/heal-2.wav",
+      "text": "All patched up!",
+      "seconds": 0.698,
+      "sha256": "3313f4ce87267989a8120c4e32bad3a070f841312551a5d5d8d9d7d1a073d01a"
+    },
+    {
+      "file": "pip/heal-3.wav",
+      "text": "It's a strawberry one!",
+      "seconds": 0.778,
+      "sha256": "31afc9243272741f925543ad9c8b5bfc7bfebc9c41002389ef9606a46f63cb67"
+    },
+    {
+      "file": "pip/hurt-0.wav",
+      "text": "Oi! My good side!",
+      "seconds": 0.737,
+      "sha256": "7c7f39a5dab9cccb2c068b02f7ff49c60d50bced6eaa2acf879bf0f9a3f675ec"
+    },
+    {
+      "file": "pip/hurt-1.wav",
+      "text": "Ow! I was using that!",
+      "seconds": 0.765,
+      "sha256": "a3c6446065ed107e6235c3963bea837fb91b3fa2e04fa71bae30ce0cc8ac46b8"
+    },
+    {
+      "file": "pip/hurt-2.wav",
+      "text": "Hey! Watch the hair!",
+      "seconds": 0.694,
+      "sha256": "7345d0d1abba5bba1153c6e8ffc32ad6f278e8866a8ea74ffd399806e6e533a9"
+    },
+    {
+      "file": "pip/hurt-3.wav",
+      "text": "Excuse me?!",
+      "seconds": 0.699,
+      "sha256": "38ce0c6756ab4f9b1bdb8b02d3037a47e6fa51ca5b786ed95f9fe0462c2d29bf"
+    },
+    {
+      "file": "pip/splash-0.wav",
+      "text": "Ten out of ten!",
+      "seconds": 0.658,
+      "sha256": "262722d2af67ed4199db6cdf01a7fbe875f783f304815abe837abce05582fe6a"
+    },
+    {
+      "file": "pip/splash-1.wav",
+      "text": "Ooh, belly flop!",
+      "seconds": 0.72,
+      "sha256": "2c1de1f6dfe334eee3d2712eb5e1b66e30da5f97e8e1fe74bb411ff021edf5c1"
+    },
+    {
+      "file": "pip/splash-2.wav",
+      "text": "Somebody get a towel!",
+      "seconds": 0.833,
+      "sha256": "e9269e803549742da135716c7e7d965fc14ff603d89bea2f1a061eea5725b9a4"
+    },
+    {
+      "file": "pip/splash-3.wav",
+      "text": "Was that the deep end?",
+      "seconds": 0.808,
+      "sha256": "8b6499239661408d39abb445defb941f2d5fa18f1cd05f36f881f0294d72027d"
+    },
+    {
+      "file": "pip/jump-0.wav",
+      "text": "Woo-hoo!",
+      "seconds": 0.534,
+      "sha256": "59509ffcc500edb8821372337452babeae1f1627e7ecd009275ee747ef0e88cf"
+    },
+    {
+      "file": "pip/jump-1.wav",
+      "text": "Look! No feet!",
+      "seconds": 0.783,
+      "sha256": "6cc152e50c74bd339cd4a762a2e8808e9ed9635c2be4741decf1fde9511cab10"
+    },
+    {
+      "file": "pip/jump-2.wav",
+      "text": "Up we go!",
+      "seconds": 0.616,
+      "sha256": "ff58ad3b7ff17c441ff03d15fc8c30c8f0ff27fe6b0229e4a27eb3eeeadc637a"
+    },
+    {
+      "file": "pip/jump-3.wav",
+      "text": "To the moon!",
+      "seconds": 0.565,
+      "sha256": "f0126ef8a548d5d62c0db6daeb2319da43008d3407ce68cf03ac49f0d65ddabd"
+    },
+    {
+      "file": "pip/hurry-0.wav",
+      "text": "Tick tock, tiny clock!",
+      "seconds": 1.113,
+      "sha256": "125aabe94905c67fae6ef05bcd25b0cde78fef9c51394e962ecbf53c8d301af5"
+    },
+    {
+      "file": "pip/hurry-1.wav",
+      "text": "Quick! Think of something!",
+      "seconds": 0.94,
+      "sha256": "0a709dc13524c01cfe2f4e275ea19ebcf2aa550a61512e3b90c543d2434c7365"
+    },
+    {
+      "file": "pip/hurry-2.wav",
+      "text": "Is it ticking faster?",
+      "seconds": 1.005,
+      "sha256": "3a3224d01ac2727b61ceb85132441f2308e99f668f42fabe289fba7ccbbc31fc"
+    },
+    {
+      "file": "pip/hurry-3.wav",
+      "text": "I'm thinking! I'm thinking!",
+      "seconds": 1.118,
+      "sha256": "7c529613d97d8e370d0b2097634dd2a7341142516094eae4a2911f228d2d66e0"
+    },
+    {
+      "file": "pip/win-0.wav",
+      "text": "We won?! We won!",
+      "seconds": 0.814,
+      "sha256": "a1364a477883aaa75df6845d2a36535ca71c4b89158d8119a8247149ad3688ca"
+    },
+    {
+      "file": "pip/win-1.wav",
+      "text": "Right. Who brought snacks?",
+      "seconds": 1.004,
+      "sha256": "1648a409c27338e2f25636570d492e546498edb5c946da62fb283707c85c4360"
+    },
+    {
+      "file": "pip/win-2.wav",
+      "text": "Tiny victory dance!",
+      "seconds": 1.019,
+      "sha256": "6fbe63b0b026680a24265d9fe81b4303670f6190dd69d8777e73349b376cc073"
+    },
+    {
+      "file": "pip/win-3.wav",
+      "text": "Best. Day. Ever!",
+      "seconds": 0.886,
+      "sha256": "5da5aa1eff9b2d131f094960b1455172cf43c5b3cd965aa387dbb1f7c591f349"
+    },
+    {
+      "file": "prof/turn-0.wav",
+      "text": "Tiny legs. Big plans!",
+      "seconds": 1.697,
+      "sha256": "e0eed670491f1287138c23d3cfd38a601d40765044dc5afb7de8ed6f7e7ba37f"
+    },
+    {
+      "file": "prof/turn-1.wav",
+      "text": "Right! Where's the silly button?",
+      "seconds": 1.553,
+      "sha256": "817237bdeb6ae1a36b97525b5e2bd5c598542119738473415939fd12fd38b6c4"
+    },
+    {
+      "file": "prof/turn-2.wav",
+      "text": "Ooh, pick me! Oh, it's me.",
+      "seconds": 1.748,
+      "sha256": "2d75e227163369650bdc00c7b49cd3422b5f366bad8ba131dfbd55fd4be535ad"
+    },
+    {
+      "file": "prof/turn-3.wav",
+      "text": "Stand back! I'm a professional.",
+      "seconds": 1.753,
+      "sha256": "8a075de5625393cab6cab2223c5634ddccc1bb7450c35b918e0689623b247132"
+    },
+    {
+      "file": "prof/hit-0.wav",
+      "text": "Oh! I meant to do that.",
+      "seconds": 1.175,
+      "sha256": "fdbd0d9a320c61caa4381051161cabe3f6195d28e4449b156d37fdd6566d7eb5"
+    },
+    {
+      "file": "prof/hit-1.wav",
+      "text": "Special delivery!",
+      "seconds": 0.962,
+      "sha256": "33f31cb025fcf05b82312e8772a96fb341d74b0e86a7fae8cd0a4e19c2f7c25d"
+    },
+    {
+      "file": "prof/hit-2.wav",
+      "text": "Ha! Who needs thumbs?",
+      "seconds": 1.243,
+      "sha256": "b489bed9b8c47743a711357c000ecae5134ff070064e2349d984f7516a9e577e"
+    },
+    {
+      "file": "prof/hit-3.wav",
+      "text": "Did you see that?!",
+      "seconds": 0.931,
+      "sha256": "8d9fd1d2510a4e13e252bb2fee5b7e89a3c847cf18b2f693a0fb12757119fff7"
+    },
+    {
+      "file": "prof/miss-0.wav",
+      "text": "What was that?",
+      "seconds": 0.831,
+      "sha256": "dd7a96984423c1f6458ecf9f91d5d399a70c08f84e4cc0935d84078af52493fe"
+    },
+    {
+      "file": "prof/miss-1.wav",
+      "text": "Did you just miss the island?",
+      "seconds": 1.574,
+      "sha256": "84aa402abf5054dbab137bdb3fa039cb0bb99bc3a49d1df4342488b77ec8a46d"
+    },
+    {
+      "file": "prof/miss-2.wav",
+      "text": "Yoo-hoo! I'm over here!",
+      "seconds": 1.357,
+      "sha256": "2f7b756b780072f77e78861b80742a5af052bf3ed82c6e4173d1c1b2082a22d8"
+    },
+    {
+      "file": "prof/miss-3.wav",
+      "text": "Ooh, you got the sky!",
+      "seconds": 1.198,
+      "sha256": "828dc0501f518d8b31f87983eb957d23fbf769f12b57bab9e5b5d9ba5fcf9680"
+    },
+    {
+      "file": "prof/friendly-0.wav",
+      "text": "Oops. Same team.",
+      "seconds": 1.113,
+      "sha256": "07e6879d9ce95a977ec5d90219ddbaa92cd847198ca17d6a08995d0c9d437996"
+    },
+    {
+      "file": "prof/friendly-1.wav",
+      "text": "I'll get you a new hat!",
+      "seconds": 1.358,
+      "sha256": "5c5f866e03a7775bf14e4436723f681e80dd2a75b588eca22362e094ad0a6df8"
+    },
+    {
+      "file": "prof/friendly-2.wav",
+      "text": "Sorry! Wrong worm!",
+      "seconds": 1.118,
+      "sha256": "458c455a0c3e99fbf4280f07ec5eacc028c27386b7dbd179bd9fd5544ca17c28"
+    },
+    {
+      "file": "prof/friendly-3.wav",
+      "text": "Can we pretend that didn't happen?",
+      "seconds": 1.755,
+      "sha256": "5b2a4a042973ff82fef6812edaa27711df0cc6d47dd2ce11150c66b7147c882f"
+    },
+    {
+      "file": "prof/skip-0.wav",
+      "text": "I'm on my lunch break.",
+      "seconds": 1.145,
+      "sha256": "0d447a21ed0ae4107a4548e18553071fbf5a1a79b841df26d8452ae875a420be"
+    },
+    {
+      "file": "prof/skip-1.wav",
+      "text": "Just checking the soil.",
+      "seconds": 1.2,
+      "sha256": "c10f480ebd466db2fc71872276d7f540fc53df242f530eace315fa334e93882a"
+    },
+    {
+      "file": "prof/skip-2.wav",
+      "text": "After you. No, really!",
+      "seconds": 1.386,
+      "sha256": "15513476e698042907b9d6a9feda69c5b8696f16d0fb20a6b43ca2e12be5e1c1"
+    },
+    {
+      "file": "prof/skip-3.wav",
+      "text": "Quiet! I'm a potato.",
+      "seconds": 1.294,
+      "sha256": "fea849af02b53f727c32ff6edb0eca2dc862d30a322f227ac14869b2162ee4b4"
+    },
+    {
+      "file": "prof/utility-0.wav",
+      "text": "Ta-da!",
+      "seconds": 0.646,
+      "sha256": "f8d6ad8ac6d2e97540afc96318c7b554140bf534a6a94e75e43660c049e9dd64"
+    },
+    {
+      "file": "prof/utility-1.wav",
+      "text": "Try reaching me now!",
+      "seconds": 1.141,
+      "sha256": "9ad0dbc722e9b7b1a85be781c300079ebb1e0a3a497ff3d66c60eb63898d87e1"
+    },
+    {
+      "file": "prof/utility-2.wav",
+      "text": "Mind the gap!",
+      "seconds": 0.805,
+      "sha256": "ce3799c7572161b9193541e996e65715d4cdf76d3c1fc238e3b98b4b32f24c27"
+    },
+    {
+      "file": "prof/utility-3.wav",
+      "text": "Bet you can't do that!",
+      "seconds": 1.033,
+      "sha256": "f039f47f1094eee2211f20d56fece6c03e582d24ec5b1fa7008b2ffe243ca1fe"
+    },
+    {
+      "file": "prof/heal-0.wav",
+      "text": "Oh, that's better!",
+      "seconds": 1.072,
+      "sha256": "eb1c1f8d46d5992dc46bfb082439930bb18e8b69e8c959bf67b5fc61c7d89d37"
+    },
+    {
+      "file": "prof/heal-1.wav",
+      "text": "Medic! Oh wait, that's me.",
+      "seconds": 1.46,
+      "sha256": "9a8d0dc4326e50e3277a9aadcd1ec05a44a8b240bca8d3421723f841ab735df4"
+    },
+    {
+      "file": "prof/heal-2.wav",
+      "text": "All patched up!",
+      "seconds": 0.901,
+      "sha256": "23bcef4cad9726c6078945ffa37831345ad2e4603745b5e997206b2fb512494e"
+    },
+    {
+      "file": "prof/heal-3.wav",
+      "text": "It's a strawberry one!",
+      "seconds": 1.184,
+      "sha256": "b90be1dbd288a0eb75f136d73d7914342eaff43f177d359158563ffe591f1d0b"
+    },
+    {
+      "file": "prof/hurt-0.wav",
+      "text": "Oi! My good side!",
+      "seconds": 1.011,
+      "sha256": "1c931bbb6625704bb5d6a1194ade5133547c6ccdb25da5078cfe3e18d387a46b"
+    },
+    {
+      "file": "prof/hurt-1.wav",
+      "text": "Ow! I was using that!",
+      "seconds": 1.161,
+      "sha256": "519d2f9e05a3b472ad35aa47ac8dff74b1cd0b824c19ce90e2313cd1f761c671"
+    },
+    {
+      "file": "prof/hurt-2.wav",
+      "text": "Hey! Watch the hair!",
+      "seconds": 1.063,
+      "sha256": "2ba2c3fa29e6a39f11422e360de2c0d1cd8a09d5532a2556efea5686aff44c7c"
+    },
+    {
+      "file": "prof/hurt-3.wav",
+      "text": "Excuse me?!",
+      "seconds": 0.859,
+      "sha256": "f223952fc661a3eca72e132d4b41e0421dd46bfe9158e6f58916a341a4cb1456"
+    },
+    {
+      "file": "prof/splash-0.wav",
+      "text": "Ten out of ten!",
+      "seconds": 1.209,
+      "sha256": "e053f134c9dbf6d23e29e37c53f5cf3ba371790211acbe72e08eecc5c3e627fc"
+    },
+    {
+      "file": "prof/splash-1.wav",
+      "text": "Ooh, belly flop!",
+      "seconds": 0.928,
+      "sha256": "56ffe1b11edcad8a0c7b27d2f8f536a4c2508d2d8b7f9c9b0a58813c3402669c"
+    },
+    {
+      "file": "prof/splash-2.wav",
+      "text": "Somebody get a towel!",
+      "seconds": 1.126,
+      "sha256": "5330debe8d9ed9ca57e4c99d5bd28f987bf8ed8e19b846ef5f493f6744cc24e1"
+    },
+    {
+      "file": "prof/splash-3.wav",
+      "text": "Was that the deep end?",
+      "seconds": 1.245,
+      "sha256": "05f988ef939bae319f2b2e42f1fa8c72317dd6a19ce17957560612beb63f10db"
+    },
+    {
+      "file": "prof/jump-0.wav",
+      "text": "Woo-hoo!",
+      "seconds": 0.661,
+      "sha256": "669298bb3530b731a17a5a01e2c8d8510f3747371868fb45b9ddc74106c6b0b3"
+    },
+    {
+      "file": "prof/jump-1.wav",
+      "text": "Look! No feet!",
+      "seconds": 1.056,
+      "sha256": "0087da4d0cfa5281591e88455a65e8f9ae9253873511030217dac0e70f08d166"
+    },
+    {
+      "file": "prof/jump-2.wav",
+      "text": "Up we go!",
+      "seconds": 0.814,
+      "sha256": "0cec909d2e3bf4044b4d767ea1890b0de83747533bc3e8542dde7fb93a9c2476"
+    },
+    {
+      "file": "prof/jump-3.wav",
+      "text": "To the moon!",
+      "seconds": 0.792,
+      "sha256": "332f7ada73878112dcffdd1ec36bed19e66ee35c9b706af03bf6654a29ca8f14"
+    },
+    {
+      "file": "prof/hurry-0.wav",
+      "text": "Tick tock, tiny clock!",
+      "seconds": 1.406,
+      "sha256": "ed4731b00869cc50f9888ac1e11ad1b880c687b841588e9d89f9d3b37cecf44e"
+    },
+    {
+      "file": "prof/hurry-1.wav",
+      "text": "Quick! Think of something!",
+      "seconds": 1.198,
+      "sha256": "56e84a006bb7a23389f0b10c32ec7ec81a2926be1c9a44411423f5c2fc7869c6"
+    },
+    {
+      "file": "prof/hurry-2.wav",
+      "text": "Is it ticking faster?",
+      "seconds": 1.249,
+      "sha256": "d879582ee467398bd4f83d4d88294f1a837722a6c7c4f18c6148bcd0a30a49ec"
+    },
+    {
+      "file": "prof/hurry-3.wav",
+      "text": "I'm thinking! I'm thinking!",
+      "seconds": 1.548,
+      "sha256": "a4fde6eadf82fef8c042920df40ae14154f972a0cc21c39143e6b57de703a6a7"
+    },
+    {
+      "file": "prof/win-0.wav",
+      "text": "We won?! We won!",
+      "seconds": 1.142,
+      "sha256": "fbba0c66a2dca9bc016686f855abaad4a981e1016a93326d66d897e256e73d3a"
+    },
+    {
+      "file": "prof/win-1.wav",
+      "text": "Right. Who brought snacks?",
+      "seconds": 1.327,
+      "sha256": "fa84a0c1aec27f9656d87fc0b4c04b9df91d241f7e2447b53df24cd13e5079ed"
+    },
+    {
+      "file": "prof/win-2.wav",
+      "text": "Tiny victory dance!",
+      "seconds": 1.381,
+      "sha256": "7a176769d34566e21c94c573efc42c2670f981e58a3abf0a04bb61c1864c49af"
+    },
+    {
+      "file": "prof/win-3.wav",
+      "text": "Best. Day. Ever!",
+      "seconds": 1.218,
+      "sha256": "f90b634b8437a0698421adbb0b2c4c0f323d4c762b3033959e98071e8d006071"
+    }
+  ]
+}
