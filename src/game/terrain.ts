@@ -158,6 +158,7 @@ export class Terrain {
             2 * Math.sin((x - exitX) * 0.032),
         );
       const phase = random() * Math.PI * 2;
+      let roofStart = lo;
       for (let x = lo; x <= hi; x++) {
         const endDistance = exitX === lo ? hi - x : x - lo;
         const height =
@@ -169,6 +170,18 @@ export class Terrain {
         // pixels at an entrance. Intact underground starts retain solid cover.
         const top = ceiling - this.tops[x] < 24 ? this.tops[x] : ceiling;
         for (let y = top; y < bottom; y++) this.cells[y * this.width + x] = 0;
+        if (top === this.tops[x]) {
+          // Rounding can leave a few tall, disconnected columns between
+          // openings. Only clear short runs with daylight on both sides.
+          if (roofStart > lo && x - roofStart < 4) {
+            for (let ix = roofStart; ix < x; ix++) {
+              const bed = floor(ix);
+              for (let y = this.tops[ix]; y < bed; y++)
+                this.cells[y * this.width + ix] = 0;
+            }
+          }
+          roofStart = x + 1;
+        }
       }
       caves.push({ lo, hi, exitX, floor });
     }

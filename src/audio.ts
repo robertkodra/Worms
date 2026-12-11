@@ -1,6 +1,6 @@
-import { GameEvent } from "./game/simulation";
+import type { GameEvent } from "./game/simulation";
 
-/** Original effects and bundled Flite-synthesized quips; no game recordings. */
+/** Original effects and bundled character voices; no game recordings. */
 export class AudioBus {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -10,6 +10,26 @@ export class AudioBus {
   voiceState: "idle" | "loading" | "playing" | "fallback" = "idle";
   clipsPlayed = 0;
   private voiceGeneration = 0;
+  private clipStart = 0;
+
+  // Sample a short window of the actual recording for the talking pose.
+  // This follows the playback clock, including pitch changes and silences.
+  get mouthOpen(): boolean {
+    const buffer = this.clip?.buffer;
+    if (!this.ctx || !buffer || this.voiceState !== "playing") return false;
+    const t =
+      (this.ctx.currentTime - this.clipStart) * this.clip!.playbackRate.value;
+    const samples = buffer.getChannelData(0);
+    const start = Math.floor((Math.floor(t * 18) / 18) * buffer.sampleRate);
+    const end = Math.min(
+      start + Math.floor(buffer.sampleRate / 18),
+      samples.length,
+    );
+    let power = 0;
+    for (let i = start; i < end; i += 4) power += samples[i] ** 2;
+    return power * 4 > (end - start) * 0.014;
+  }
+
   private clip: AudioBufferSourceNode | null = null;
   private clipGain: GainNode | null = null;
   private buffers = new Map<string, Promise<AudioBuffer>>();
@@ -53,22 +73,19 @@ export class AudioBus {
         0.03,
       );
   }
-  previewVoice(): void {
-    this.unlock();
-    void this.ctx
-      ?.resume()
-      .then(() =>
-        this.speak("Wind. Definitely the wind.", 0, "/audio/voices/miss-3.wav"),
-      )
-      .catch(() => {});
-  }
   speak(line: string, actor: number, clipUrl?: string): void {
-    if (this.muted || !this.voicesEnabled || this.ctx?.state !== "running")
+    if (
+      this.muted ||
+      !this.voicesEnabled ||
+      !this.ctx ||
+      this.voiceVolume === 0
+    )
       return;
     this.stopVoices();
     if (clipUrl) {
       this.voiceState = "loading";
       const generation = this.voiceGeneration;
+      const requested = performance.now();
       let buffer = this.buffers.get(clipUrl);
       if (!buffer) {
         buffer = fetch(clipUrl)
@@ -88,10 +105,16 @@ export class AudioBus {
             this.ctx?.state !== "running"
           )
             return;
+          if (performance.now() - requested > 2200) {
+            this.voiceState = "idle";
+            return;
+          }
           const source = this.ctx.createBufferSource(),
             gain = this.ctx.createGain();
           source.buffer = decoded;
-          source.playbackRate.value = [1.15, 1.23, 1.04, 1.1][actor % 4];
+          source.playbackRate.value = [1, 0.96, 1.04, 1.095, 1.075, 0.93][
+            actor % 6
+          ];
           gain.gain.value = this.voiceVolume * 2.8;
           source.connect(gain);
           gain.connect(this.master!);
@@ -108,11 +131,15 @@ export class AudioBus {
               this.voiceState = "idle";
             }
           };
+          this.clipStart = this.ctx.currentTime;
           source.start();
         })
         .catch(() => {
           this.buffers.delete(clipUrl);
-          if (generation === this.voiceGeneration)
+          if (
+            generation === this.voiceGeneration &&
+            performance.now() - requested < 2200
+          )
             this.speakFallback(line, actor);
         });
       return;
@@ -135,7 +162,10 @@ export class AudioBus {
       u.rate = [1.22, 1.15, 1.1, 1.18][actor % 4];
       u.volume = this.voiceVolume;
       u.onend = () => {
-        if (this.utterance === u) this.utterance = null;
+        if (this.utterance === u) {
+          this.utterance = null;
+          this.voiceState = "idle";
+        }
       };
       u.onerror = () => {
         if (this.utterance === u) {
@@ -237,6 +267,28 @@ export class AudioBus {
       f.disconnect();
       g.disconnect();
     };
+  }
+  menuCue(back: boolean): void {
+    if (this.muted) return;
+    this.unlock();
+    void this.ctx
+      ?.resume()
+      .then(() => {
+        if (this.muted) return;
+        this.tone(back ? 510 : 310, 0.105, "sine", back ? 270 : 690, 0.42);
+        this.tone(back ? 260 : 520, 0.075, "triangle", back ? 150 : 850, 0.12);
+      })
+      .catch(() => {});
+  }
+  itemCue(): void {
+    if (!this.muted) {
+      this.noise(0.045, 2100);
+      this.tone(175, 0.085, "triangle", 390, 0.35);
+    }
+  }
+  powerCue(power: number): void {
+    if (!this.muted)
+      this.tone(220 + 470 * power, 0.07, "sine", 270 + 610 * power, 0.13);
   }
   event(e: GameEvent): void {
     if (this.muted) return;

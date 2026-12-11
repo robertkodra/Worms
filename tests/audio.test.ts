@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { AudioBus } from "../src/audio";
-import { BANTER } from "../src/banter";
+import { BANTER, CAST } from "../src/banter";
 
 class FakeGain {
   gain = { value: 0, setTargetAtTime: vi.fn() };
@@ -68,38 +69,45 @@ describe("bundled spoken reactions", () => {
         "utf8",
       ),
     );
-    expect(manifest.clips).toHaveLength(Object.values(BANTER).flat().length);
-    for (const [category, lines] of Object.entries(BANTER))
-      lines.forEach((line, index) => {
-        const name = `${category}-${index}.wav`;
-        expect(
-          manifest.clips.find((clip: { file: string }) => clip.file === name)
-            .text,
-        ).toBe(line);
-        const data = readFileSync(
-          new URL(`../public/audio/voices/${name}`, import.meta.url),
-        );
-        expect(data.toString("ascii", 0, 4)).toBe("RIFF");
-        expect(data.toString("ascii", 8, 12)).toBe("WAVE");
-        expect(data.toString("ascii", 36, 40)).toBe("data");
-        expect(data.readUInt32LE(40)).toBe(data.length - 44);
-        expect(data.readUInt16LE(22)).toBe(1);
-        expect(data.readUInt16LE(34)).toBe(16);
-        let peak = 0;
-        for (let i = 44; i < data.length; i += 2)
-          peak = Math.max(peak, Math.abs(data.readInt16LE(i)));
-        expect(peak).toBeGreaterThan(1000);
-        expect(peak).toBeLessThanOrEqual(27001);
-      });
+    expect(manifest.clips).toHaveLength(
+      CAST.length * Object.values(BANTER).flat().length,
+    );
+    for (const role of CAST)
+      for (const [category, lines] of Object.entries(BANTER))
+        lines.forEach((line, index) => {
+          const name = `${role}/${category}-${index}.wav`;
+          expect(
+            manifest.clips.find((clip: { file: string }) => clip.file === name)
+              .text,
+          ).toBe(line);
+          const data = readFileSync(
+            new URL(`../public/audio/voices/${name}`, import.meta.url),
+          );
+          expect(createHash("sha256").update(data).digest("hex")).toBe(
+            manifest.clips.find((clip: { file: string }) => clip.file === name)
+              .sha256,
+          );
+          expect(data.toString("ascii", 0, 4)).toBe("RIFF");
+          expect(data.toString("ascii", 8, 12)).toBe("WAVE");
+          expect(data.toString("ascii", 36, 40)).toBe("data");
+          expect(data.readUInt32LE(40)).toBe(data.length - 44);
+          expect(data.readUInt16LE(22)).toBe(1);
+          expect(data.readUInt16LE(34)).toBe(16);
+          let peak = 0;
+          for (let i = 44; i < data.length; i += 2)
+            peak = Math.max(peak, Math.abs(data.readInt16LE(i)));
+          expect(peak).toBeGreaterThan(1000);
+          expect(peak).toBeLessThanOrEqual(27001);
+        });
   });
   it("plays from a local buffer and reuses decoded clips", async () => {
     const bus = new AudioBus();
     bus.unlock();
-    bus.speak("Test", 0, "/audio/voices/miss-3.wav");
+    bus.speak("Test", 0, "/audio/voices/scout/miss-3.wav");
     await flush();
     expect(bus.clipsPlayed).toBe(1);
     expect(context.sources[0].start).toHaveBeenCalledOnce();
-    bus.speak("Test", 1, "/audio/voices/miss-3.wav");
+    bus.speak("Test", 1, "/audio/voices/scout/miss-3.wav");
     await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(context.sources[0].stop).toHaveBeenCalledOnce();
@@ -108,13 +116,13 @@ describe("bundled spoken reactions", () => {
   it("mute and pause stop voice playback immediately", async () => {
     const bus = new AudioBus();
     bus.unlock();
-    bus.speak("Test", 0, "/audio/voices/miss-3.wav");
+    bus.speak("Test", 0, "/audio/voices/scout/miss-3.wav");
     await flush();
     bus.setMuted(true);
     expect(context.sources[0].stop).toHaveBeenCalledOnce();
     expect(bus.voiceState).toBe("idle");
     bus.setMuted(false);
-    bus.speak("Test", 0, "/audio/voices/miss-3.wav");
+    bus.speak("Test", 0, "/audio/voices/scout/miss-3.wav");
     await flush();
     bus.suspend();
     expect(context.sources[1].stop).toHaveBeenCalledOnce();
@@ -133,7 +141,7 @@ describe("bundled spoken reactions", () => {
     );
     const bus = new AudioBus();
     bus.unlock();
-    bus.speak("Test", 0, "/audio/voices/miss-3.wav");
+    bus.speak("Test", 0, "/audio/voices/scout/miss-3.wav");
     bus.setVoices(false);
     resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(16) });
     await flush();

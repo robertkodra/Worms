@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "status": "local-playable-prototype",
+  "version": 3,
+  "status": "multiplayer-playable",
   "assets": [
     {
       "id": "water-effects",
@@ -8,7 +8,7 @@
       "source": "src/render/water.ts",
       "origin": "original procedural artwork",
       "creator": "Project",
-      "runtime": "Canvas bubble, underwater glow and seabed textures; Three.js ripples and sinking character meshes",
+      "runtime": "Canvas 2D ripples, bubbles, splash particles and sinking animations",
       "review": "Reviewed at gameplay scale with normal and reduced motion; no external media files"
     },
     {
@@ -17,16 +17,16 @@
       "source": "src/render/art.ts",
       "origin": "original prototype artwork",
       "creator": "Project",
-      "runtime": "Canvas textures rendered by Three.js",
+      "runtime": "Canvas 2D illustrations with headbands, helmets, expressive faces and blink frames",
       "review": "reviewed at gameplay scale"
     },
     {
-      "id": "moonlit-garden",
+      "id": "battlefields",
       "kind": "procedural-2d-environment",
-      "source": "src/render/art.ts",
+      "source": "src/render/landscape.ts",
       "origin": "original prototype artwork",
       "creator": "Project",
-      "runtime": "Seeded terrain and illustrated sky textures",
+      "runtime": "Seeded terrain, soil, grass, rocks, flowers and fallback skies",
       "review": "terrain appearance and collision share occupancy"
     },
     {
@@ -54,7 +54,7 @@
       "origin": "original writing",
       "creator": "Project",
       "runtime": "Outcome-driven captions and bundled spoken clips",
-      "review": "30 original lines; hit, miss, friendly-fire, utility, healing, skipped-turn and turn reactions"
+      "review": "48 original lines reacting to 12 match situations, with a rotating cast and cooldowns"
     },
     {
       "id": "dm-sans",
@@ -65,25 +65,33 @@
       "notice": "public/licenses/dm-sans.txt"
     },
     {
-      "id": "space-grotesk",
+      "id": "lilita-one",
       "kind": "font",
       "origin": "third-party OFL font via Fontsource",
-      "source": "https://github.com/floriankarsten/space-grotesk",
+      "source": "@fontsource/lilita-one",
       "license": "SIL Open Font License 1.1",
-      "notice": "public/licenses/space-grotesk.txt"
+      "notice": "public/licenses/lilita-one.txt"
     },
     {
       "id": "spoken-quips",
       "kind": "generated-voice-clips",
-      "source": "scripts/render_voices.py",
-      "origin": "Original dialogue synthesized with CMU Flite 2.2 kal voice",
-      "upstream": "https://github.com/festvox/flite/tree/v2.2",
-      "license": "Flite permissive collection and voice data terms; notices preserved",
-      "notice": "public/licenses/flite.txt",
+      "source": "scripts/studio/render.mjs",
+      "origin": "Original dialogue synthesized offline with Kokoro-82M v1.0",
+      "upstream": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "license": "Apache-2.0 model and authoring library",
+      "notice": "public/licenses/kokoro.txt",
       "manifest": "public/audio/voices/manifest.json",
-      "runtime": "30 mono PCM WAV files, loaded from the same origin; pitch varies by worm",
-      "processing": "F0/timing controls and peak normalization; PCM-only headers",
+      "runtime": "144 mono PCM WAV files, loaded on demand, with three performances per line",
+      "processing": "Pitch contours, tempo, trimming, soft clipping and normalization",
       "review": "Every clip matches the dialogue bank; browser decode/playback verified; no original Worms or operating-system voice recordings included"
+    },
+    {
+      "id": "title-and-skies",
+      "kind": "illustrations",
+      "source": "public/art",
+      "origin": "Original illustrations generated with OpenAI image generation",
+      "manifest": "assets/manifests/illustrations.md",
+      "runtime": "Landscape and portrait menus, transparent title, three battlefield backgrounds"
     }
   ],
   "notes": [

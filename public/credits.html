@@ -35,37 +35,43 @@
     </style>
   </head>
   <body>
-    <a href="/">← Back to the game</a>
-    <h1>Small game. Proper credits.</h1>
+    <a href="./">← Back to the game</a>
+    <h1>Burrow Brawl</h1>
     <p>
-      Burrow Brawl is an independent prototype inspired by classic 2D artillery
-      games. It is not affiliated with Team17 or the Worms franchise.
+      An independent game inspired by classic turn-based artillery games. Burrow
+      Brawl is unaffiliated with Team17 or the Worms franchise.
     </p>
-    <h2>Original prototype work</h2>
+    <h2>Art and sound</h2>
     <p>
-      Character and equipment illustrations, animated battlefield textures,
-      dialogue, effects, and procedural sound were created for this project.
-      Artwork is drawn into local texture canvases and rendered by Three.js. No
-      original game recordings or artwork are included.
+      We created the title art and three distant landscapes with OpenAI image
+      generation. Canvas 2D draws the crews, terrain, equipment and effects
+      during play. The sound effects and dialogue were created for this game.
     </p>
     <h2>Character voices</h2>
     <p>
-      Thirty original quips were synthesized with CMU Flite 2.2 and its kal
-      voice, then pitch/timing adjusted and peak normalized for this prototype.
-      The speech engine is not included or needed at runtime. See the
-      <a href="/licenses/flite.txt">Flite notices</a> and
-      <a href="/audio/voices/manifest.json">voice asset record</a>.
+      The crews have 48 original lines in three synthetic voices. We used
+      Kokoro-82M v1.0 locally, shaped the pitch and timing for each role and
+      bundled the finished clips. See the
+      <a href="./licenses/kokoro.txt">model license</a> and
+      <a href="./audio/voices/manifest.json">voice asset record</a>.
     </p>
     <h2>Libraries and typefaces</h2>
     <ul>
-      <li>Three.js authors — <a href="/licenses/three.txt">MIT license</a>.</li>
       <li>
-        DM Sans Project Authors —
-        <a href="/licenses/dm-sans.txt">SIL Open Font License 1.1</a>.
+        PeerJS and its browser dependencies —
+        <a href="./licenses/peerjs.txt">license notices</a>.
       </li>
       <li>
-        Space Grotesk Project Authors —
-        <a href="/licenses/space-grotesk.txt">SIL Open Font License 1.1</a>.
+        QR Code Generator by Kazuhiko Arase —
+        <a href="./licenses/qr-code-generator.txt">MIT license</a>.
+      </li>
+      <li>
+        DM Sans Project Authors —
+        <a href="./licenses/dm-sans.txt">SIL Open Font License 1.1</a>.
+      </li>
+      <li>
+        Lilita One by Juan Montoreano —
+        <a href="./licenses/lilita-one.txt">SIL Open Font License 1.1</a>.
       </li>
     </ul>
     <p>

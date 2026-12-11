@@ -1,5 +1,5 @@
 import "./style.css";
-import { titleScreenMarkup, MenuView } from "./ui/title";
+import { titleScreenMarkup, MenuView, views } from "./ui/title";
 import {
   DEFAULT_BINDINGS,
   ACTION_LABELS,
@@ -23,7 +23,7 @@ import {
 } from "./game/simulation";
 import { WEAPON_IDS, QUICK_DEFAULT, CATEGORIES } from "./game/weapons";
 import { planMovement, executeMove, Route } from "./game/ai";
-import { BANTER, chatterEvent, chatterKey } from "./banter";
+import { Banter, voiceLine, type VoiceLine } from "./banter";
 import { GameScene } from "./render/scene";
 import { wormArt } from "./render/art";
 import { AudioBus } from "./audio";
@@ -31,45 +31,14 @@ import { BackgroundPlanner } from "./game/planner";
 import { SAVE_KEY, encodeSave, decodeSave, Theme } from "./game/save";
 import { registerGameTools } from "./webmcp";
 
-const ICONS = {
-  sound:
-    '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
-  muted: '<path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 8.5a2.6 2.6 0 0 1 5 1c0 2-2.5 2-2.5 4M12 16.5v.1"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
-  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  skip: '<path d="m5 5 9 7-9 7zM18 5v14"/>',
-  target:
-    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
-};
-const svg = (name: keyof typeof ICONS) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+import { svg } from "./ui/icons";
+import { battlefieldMarkup } from "./ui/battle";
+import { preview } from "./ui/preview";
+import { Lobby } from "./ui/lobby";
+import type { OnlineStatus } from "./online/client";
+
 const root = document.querySelector<HTMLDivElement>("#app")!;
-root.innerHTML = `<main id="game-shell" class="shell" hidden inert>
-  <header class="topbar">
-    <div class="brand"><div class="brand-icon"><img id="brand-worm" alt="" /></div><div><div class="brand-word">BURROW <span>BRAWL</span></div><div class="edition">A small territorial dispute</div></div></div>
-    <div class="top-status"><i class="live-dot"></i><strong id="environment-title">THE GARDEN AFTER HOURS</strong></div>
-    <div class="top-actions"><span class="seed-label">FIELD <b id="field-seed">41823</b></span><button class="icon-button" id="sound-button" aria-label="Mute sound" title="Sound">${svg("sound")}</button><button class="icon-button" id="help-button" aria-label="How to play" title="How to play">${svg("help")}</button><button class="icon-button" id="pause-button" aria-label="Pause game" title="Pause game">${svg("pause")}</button></div>
-  </header>
-  <section class="battlefield" id="battlefield" aria-label="Game battlefield">
-    <div class="labels" id="labels" aria-hidden="true"></div>
-    <div class="field-top">
-      <div class="team-card"><div class="team-heading"><span><span class="team-symbol">▲ </span> THE ROOT CREW</span><strong id="team-hp-0">300</strong></div><div class="team-bars" id="bars-0"></div><div class="team-subtitle" id="squad-0">Three worms · Your crew</div></div>
-      <div class="match-center"><div class="wind"><span class="wind-arrow" id="wind-arrow">→</span><strong id="wind-value">12</strong><span>WIND</span></div><div class="round-label" id="round-label">ROUND 01</div><div class="turn-banner hidden" id="turn-banner"><span class="time" id="timer">45</span><div class="turn-caption"><span id="turn-caption">Your move</span><small id="turn-detail">Pip is up</small></div></div></div>
-      <div class="team-card enemy"><div class="team-heading"><strong id="team-hp-1">300</strong><span>THE NIGHT SHIFT <span class="team-symbol"> ◆</span></span></div><div class="team-bars" id="bars-1"></div><div class="team-subtitle" id="squad-1">Three worms · Computer</div></div>
-    </div>
-    <div class="banter" id="banter" role="status" aria-live="polite"></div>
-    <div class="field-tag" id="map-layout">Moonlit garden / skirmish</div>
-    <div class="dock-area"><div class="aim-readout" id="aim-readout"><span>ANGLE <strong id="angle-readout">45°</strong></span><span>POWER <strong id="power-value">70%</strong><span class="power-track"><i id="power-bar"></i></span></span><span class="readout-note" id="weapon-hint">Hold F or click to charge</span></div></div><nav class="weapon-dock" id="weapon-dock" aria-label="Quick weapons and arsenal"></nav>
-    <div class="toast" id="toast" role="status"></div>
-  </section>
-  <footer class="controls-line"><span id="control-summary"><kbd>A / D</kbd> Move <span class="spacer">·</span><kbd>Space</kbd> Jump <span class="spacer">·</span> Pointer Aim <span class="spacer">·</span> Hold <kbd>F</kbd> Fire <span class="spacer">·</span><kbd>1–4</kbd> Items <span class="spacer">·</span><kbd>Q</kbd> Arsenal <span class="camera-help"><span class="spacer">·</span> Scroll Zoom <span class="spacer">·</span><kbd>R</kbd> Recenter</span></span><a class="studio" href="/credits.html" target="_blank" rel="noopener">CREDITS / SKIRMISH 07</a></footer>
-</main>
-${titleScreenMarkup(svg("arrow"))}
-<dialog id="pause-dialog" aria-labelledby="pause-title"><div class="dialog-inner"><div class="eyebrow">Taking a breather</div><h2 class="dialog-heading" id="pause-title">The garden can wait.</h2><p class="dialog-description">Your turn is right where you left it.</p><div id="pause-settings"><div id="settings-content"><label class="settings-row">All sound<input type="checkbox" id="sound-setting" checked /></label><label class="settings-row">Placeholder worm voices<input type="checkbox" id="voice-setting" checked /></label><label class="settings-row">Voice volume<input type="range" id="voice-volume" min="0" max="100" value="70" /></label><div class="voice-preview-row"><p class="voice-note" id="voice-note">Temporary voice pack. Replacement recordings are in progress; captions always stay on.</p><button class="shuffle-button" id="test-voice">Test voice</button></div><label class="settings-row">Reduce motion and screen shake<input type="checkbox" id="motion-setting" /></label><details class="match-setup"><summary>Keyboard controls</summary><div id="bindings"></div><p class="voice-note" id="binding-note">Select a control, then press a letter or Space. Arrows aim placed items; 1–4 select quick slots.</p><button class="shuffle-button" id="reset-bindings">Reset controls</button></details></div></div><p class="voice-note" id="checkpoint-note">Autosaved at the start of each of your turns.</p><div class="dialog-buttons"><button class="secondary-button" id="menu-button">Return to menu</button><button class="primary-button" id="resume-button">Back to the garden ${svg("arrow")}</button><button class="secondary-button" id="restart-button">Restart this battlefield</button><button class="secondary-button" id="new-button">New battlefield</button></div></div></dialog>
-<dialog id="help-dialog" aria-labelledby="help-title"><button class="dialog-dismiss" id="close-help" aria-label="Close field guide">×</button><div id="help-dialog-body"><div class="dialog-inner" id="help-content"><div class="eyebrow">The field guide</div><h2 class="dialog-heading" id="help-title">Aim small. Think big.</h2><p class="dialog-description">Take out the other crew. You get 45 seconds to move and attack, then 5 seconds to get out of trouble.</p><div class="help-list" id="help-controls"><div><kbd>A / D or ← / →</kbd>Inch left / right</div><div><kbd>Space · Shift + Space</kbd>Jump · backward high jump</div><div><kbd>Pointer or ↑ / ↓</kbd>Set your aim</div><div><kbd>Hold F or left mouse</kbd>Charge; release to fire</div><div><kbd>1 · 2 · 3 · 4</kbd>Your four quick slots</div><div><kbd>Q</kbd>Left arsenal · turn pauses</div><div><kbd>Right-click / drag · Wheel · R</kbd>Arsenal / pan · zoom · recenter</div></div><p class="help-note">Browse the Arsenal for handling, damage and ammo. Grenades split or bounce; rifles fire straight. Drop TNT and run. Select an item to put it in quick slot 4. Both crews start scattered across the field. Cave ramps lead back outside; blasts can change the way out. Shuffle for a new layout and new positions, or replay the same seed. Water is fatal. Watch the wind—and mind your own crew.</p><div class="dialog-buttons"><button class="primary-button" id="help-done">Got it ${svg("arrow")}</button></div></div></div></dialog>
-<dialog id="result-dialog" aria-labelledby="result-title"><div class="dialog-inner"><div class="eyebrow" id="result-eyebrow">The dust has settled</div><h2 class="dialog-heading" id="result-title">A small, decisive victory.</h2><p class="dialog-description" id="result-copy"></p><div class="stats-grid"><div><b id="stat-rounds">0</b><span>ROUNDS</span></div><div><b id="stat-shots">0</b><span>SHOTS</span></div><div><b id="stat-craters">0</b><span>NEW CRATERS</span></div></div><div class="dialog-buttons"><button class="primary-button" id="rematch-button">Same field. Settle the score. ${svg("arrow")}</button><button class="secondary-button" id="result-new">New battlefield</button><button class="secondary-button" id="result-menu">Main menu</button></div></div></dialog>
-<dialog id="arsenal-dialog" class="arsenal-dialog" aria-labelledby="arsenal-title"><div class="arsenal-header"><div><div class="eyebrow">Choose your trouble</div><h2 id="arsenal-title">Arsenal <span id="arsenal-count">12 items</span></h2></div><button class="icon-button" id="close-arsenal" aria-label="Close arsenal">×</button></div><div class="arsenal-toolbar"><input type="search" id="arsenal-search" placeholder="Search kit…" aria-label="Search arsenal" /><select id="arsenal-category" aria-label="Weapon category"><option value="All">All weapons</option>${CATEGORIES.map((category) => `<option>${category}</option>`).join("")}</select></div><div class="arsenal-grid" id="arsenal-grid" aria-label="Available equipment"></div><div class="arsenal-detail" id="arsenal-detail" aria-live="polite" aria-atomic="true"></div><div class="arsenal-foot"><span><i></i> Turn paused</span><span>Arrows to browse · Enter to equip</span></div></dialog>`;
+root.innerHTML = battlefieldMarkup + titleScreenMarkup();
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -78,18 +47,57 @@ const dialogs = ["pause", "help", "result", "arsenal"].map((s) =>
 );
 const field = el("battlefield"),
   audio = new AudioBus();
-let game = new Game(1 + Math.floor(Math.random() * 999999)),
-  scene: GameScene;
-try {
-  scene = new GameScene(field, el("labels"));
-} catch {
-  root.innerHTML =
-    '<main class="compatibility"><h1>This garden needs WebGL 2.</h1><p>Please try a current desktop browser with hardware acceleration enabled.</p></main>';
-  throw new Error("WebGL 2 unavailable");
+let game = new Game(1 + Math.floor(Math.random() * 999999));
+const scene = new GameScene(field, el("labels"));
+for (const team of [0, 1])
+  el<HTMLImageElement>(`portrait-${team}`).src = wormArt(team).toDataURL();
+
+type MatchType = "solo" | "local" | "online";
+let matchType: MatchType = "solo";
+const isOnline = () => matchType === "online";
+const isAiTurn = () => matchType === "solo" && game.active.team === 1;
+const myTurn = () =>
+  matchType === "local" || game.active.team === (isOnline() ? online.team : 0);
+const currentPower = () =>
+  charging ? clamp(0.15 + charge / 1.55, 0.15, 1) : power;
+const touchMode = matchMedia("(pointer: coarse)");
+const lobby = new Lobby({
+  showWaiting: () => {
+    showMenuView("waiting");
+  },
+  cancel: () => showMenuView("home"),
+  solo: () => start(randomSeed(game.seed)),
+  start: (match) => {
+    matchType = "online";
+    start(match.seed, match);
+  },
+  status: connectionChanged,
+  notice: (message) => {
+    if (game.phase === "over") el("rematch-note").textContent = message;
+    else showToast(message);
+  },
+});
+const online = lobby.client;
+
+function connectionChanged(status: OnlineStatus, message: string) {
+  const ended = status === "left" || status === "error";
+  if (status !== "playing") cancelInput();
+  if (game.phase === "over") {
+    el("rematch-note").textContent = status === "playing" ? "" : message;
+    el<HTMLButtonElement>("rematch-button").disabled = !online.connected;
+    if (ended) el("rematch-button").hidden = true;
+    return;
+  }
+  if (ended) {
+    returnToMenu();
+    showMenuView("friends");
+    el("friend-notice").textContent = message;
+    return;
+  }
+  el("connection").hidden = status === "playing";
+  el("connection").textContent = message;
 }
-const mascot = wormArt(0).toDataURL();
-el<HTMLImageElement>("brand-worm").src = mascot;
-el<HTMLImageElement>("title-worm").src = mascot;
+
 const kinds = WEAPON_IDS;
 let quickSlots = [...QUICK_DEFAULT];
 function buildDock(): void {
@@ -100,14 +108,15 @@ function buildDock(): void {
           `<button class="weapon" id="quick-${i}" data-weapon="${kind}" aria-label="${WEAPONS[kind].name}" aria-pressed="false" title="${WEAPONS[kind].hint}"><span class="key">${i + 1}</span><span class="stock" id="quick-stock-${i}"></span><img src="${scene.icons[kind]}" alt="" /><span class="weapon-name">${WEAPONS[kind].short}</span></button>`,
       )
       .join("") +
-    `<button class="arsenal-button" id="arsenal-button" aria-label="Open arsenal" aria-controls="arsenal-dialog" aria-expanded="false" title="Full arsenal (${keyLabel(bindings.arsenal)})"><span class="arsenal-glyph">▦</span><strong>ARSENAL</strong><small>${keyLabel(bindings.arsenal)} · ${kinds.length} ITEMS</small></button><button class="skip-button" id="skip-button" aria-label="End turn" title="End turn">${svg("skip")}<small>SKIP</small></button>`;
+    `<button class="arsenal-button" id="arsenal-button" aria-label="Open arsenal" aria-controls="arsenal-dialog" aria-expanded="false" title="Full arsenal (${keyLabel(bindings.arsenal)})">${svg("kit")}<strong>ARSENAL</strong><small>${keyLabel(bindings.arsenal)} · ${kinds.length} ITEMS</small></button><button class="skip-button" id="skip-button" aria-label="End turn" title="End turn">${svg("skip")}<small>SKIP</small></button>`;
   quickSlots.forEach(
     (kind, i) => (el(`quick-${i}`).onclick = () => selectWeapon(kind)),
   );
   el("arsenal-button").onclick = openArsenal;
   el("skip-button").onclick = () => {
     if (canAct()) {
-      game.endTurn();
+      if (isOnline()) online.skip();
+      else game.endTurn();
       cancelInput();
     }
   };
@@ -118,7 +127,7 @@ let workerPending = false;
 let bindings: Bindings = { ...DEFAULT_BINDINGS };
 let bindingCapture: Action | null = null;
 let theme: Theme = "garden";
-let graphicsAvailable = true;
+
 let checkpointTurn = -1;
 let running = false,
   paused = false,
@@ -148,11 +157,9 @@ let aiRoute: Route | null = null,
   aiRetreatIndex = 0;
 let arsenalOpen = false,
   arsenalCategory = "All";
-const lineCounts: Record<string, number> = {};
+let banter = new Banter();
 const jumpInput = new JumpBuffer();
-let toastUntil = 0,
-  banterUntil = 0,
-  lastBanter = -10000;
+let toastUntil = 0;
 let menuView: MenuView = "home";
 let helpReturn: "pause" | "game" = "game";
 let resultShown = false,
@@ -174,13 +181,12 @@ function storeSettings(): void {
     /* Storage is optional for a local match. */
   }
 }
-audio.setVoices(false);
 scene.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 try {
   const saved = JSON.parse(localStorage.getItem("burrow-settings-v1") ?? "{}");
   bindings = readBindings(saved.bindings);
   audio.setMuted(saved.muted === true);
-  audio.setVoices(saved.voices === true);
+  audio.setVoices(saved.voices !== false);
   audio.setVoiceVolume(
     typeof saved.voiceVolume === "number" ? saved.voiceVolume : 0.7,
   );
@@ -198,17 +204,55 @@ function syncSettings(): void {
   el<HTMLInputElement>("voice-volume").value = String(
     Math.round(audio.voiceVolume * 100),
   );
-  el("voice-note").textContent =
-    "Temporary voice pack. Replacement recordings are in progress; captions always stay on.";
+  el("title-sound").innerHTML = svg(audio.muted ? "muted" : "sound");
+  el("title-sound").setAttribute(
+    "aria-label",
+    audio.muted ? "Enable sound" : "Mute sound",
+  );
+  document.documentElement.classList.toggle("reduced", scene.reducedMotion);
+  el<HTMLButtonElement>("test-voice").disabled =
+    audio.muted || !audio.voicesEnabled || !audio.voiceVolume;
+  el("voice-note").textContent = audio.muted
+    ? "Turn on sound to listen."
+    : !audio.voicesEnabled
+      ? "Voices off. Captions stay on."
+      : !audio.voiceVolume
+        ? "Raise the voice volume to listen."
+        : "Meet the crew. Try a few voices!";
   el<HTMLInputElement>("motion-setting").checked = scene.reducedMotion;
 }
 syncSettings();
+// In a guest tab reached by link the first gesture may happen after play starts.
+for (const event of ["pointerdown", "keydown"]) {
+  window.addEventListener(
+    event,
+    () => {
+      if (!audio.muted) audio.unlock();
+    },
+    { capture: true, once: true },
+  );
+}
+// Use short audio cues only after a gesture and respect the master mute.
+el("title-screen").addEventListener(
+  "click",
+  (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button || button.id === "title-sound" || button.id === "test-voice")
+      return;
+    audio.menuCue(button.id === "menu-back" || button.id === "wait-cancel");
+  },
+  true,
+);
+el("menu-overlay").onclick = (event) => {
+  if (event.target === el("menu-overlay")) showMenuView("home");
+};
 function closeDialogs(): void {
   dialogs.forEach((d) => d.close());
   arsenalOpen = false;
   el("arsenal-button")?.setAttribute("aria-expanded", "false");
 }
 function cancelInput(): void {
+  if (isOnline()) online.stop();
   if (bindingCapture) {
     bindingCapture = null;
     renderBindings();
@@ -222,35 +266,53 @@ function cancelInput(): void {
   dragging = false;
   accumulator = 0;
 }
+function updatePreview() {
+  const seed = el<HTMLInputElement>("seed-input");
+  if (seed.validity.valid)
+    el("preview-name").textContent = preview(
+      el<HTMLCanvasElement>("map-preview"),
+      Number(seed.value),
+      el<HTMLSelectElement>("theme-input").value as Theme,
+    );
+}
+
 function showMenuView(view: MenuView): void {
   const previous = menuView;
+  if (previous === "options") audio.stopVoices();
+  if (previous === "waiting" && view !== "waiting") lobby.leave();
   cancelInput();
   menuView = view;
-  for (const name of ["home", "play", "options", "help"])
-    el(`menu-${name}`).hidden = name !== view;
-  el("menu-back").hidden = view === "home";
+  for (const name of views) el(`menu-${name}`).hidden = name !== view;
+  el("menu-overlay").hidden = view === "home";
+  el("menu-tools").hidden = view !== "home";
+  el("menu-overlay").scrollTop = 0;
   if (view === "options") {
     el("menu-options-body").append(el("settings-content"));
     syncSettings();
   } else if (view === "help") {
     el("menu-help-body").append(el("help-content"));
+  } else if (view === "play") updatePreview();
+  else if (view === "friends") el("friend-notice").textContent = "";
+  if (view === "home") {
+    if (previous !== "home")
+      el(
+        {
+          options: "options-button",
+          play: "play-button",
+          friends: "friends-button",
+          help: "start-help",
+          waiting: "quick-button",
+        }[previous],
+      ).focus({ preventScroll: true });
+  } else {
+    const heading = el(view === "help" ? "help-title" : `menu-${view}-title`);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
-  el("title-screen").scrollTop = 0;
-  const focusTarget =
-    view === "home"
-      ? previous === "options"
-        ? "options-button"
-        : previous === "help"
-          ? "start-help"
-          : "play-button"
-      : view === "help"
-        ? "help-title"
-        : `menu-${view}-title`;
-  const heading = el(focusTarget);
-  if (heading.tagName === "H2") heading.tabIndex = -1;
-  heading.focus({ preventScroll: true });
 }
 function returnToMenu(): void {
+  if (isOnline()) lobby.leave();
+  matchType = "solo";
   running = false;
   paused = false;
   backgroundPlanner.cancel();
@@ -258,6 +320,7 @@ function returnToMenu(): void {
   planner = null;
   cancelInput();
   audio.suspend();
+  scene.stopSpeaking();
   closeDialogs();
   el("game-shell").hidden = true;
   el("game-shell").inert = true;
@@ -271,16 +334,14 @@ function pause(): void {
   paused = true;
   cancelInput();
   audio.suspend();
+  scene.stopSpeaking();
   syncSettings();
   closeDialogs();
   el("pause-settings").append(el("settings-content"));
   el<HTMLDialogElement>("pause-dialog").showModal();
 }
 function resume(): void {
-  if (!graphicsAvailable) {
-    showToast("Waiting for graphics to recover. Your match is paused.");
-    return;
-  }
+  audio.stopVoices();
   closeDialogs();
   paused = false;
   cancelInput();
@@ -296,6 +357,7 @@ function showHelp(): void {
   paused = true;
   cancelInput();
   audio.suspend();
+  scene.stopSpeaking();
   closeDialogs();
   el("help-dialog-body").append(el("help-content"));
   el<HTMLDialogElement>("help-dialog").showModal();
@@ -314,37 +376,28 @@ function showToast(text: string): void {
   toastUntil = performance.now() + 2300;
   el("toast").classList.add("show");
 }
-function say(event: GameEvent): void {
-  const now = performance.now(),
-    key = chatterKey(event);
-  if (!BANTER[key] || (key === "turn" && now - lastBanter < 6000)) return;
-  const worm = game.worms.find((w) => w.id === event.actor) ?? game.active;
-  const lines = BANTER[key],
-    index = lineCounts[key] ?? game.seed % lines.length;
-  const line = lines[index % lines.length];
-  lineCounts[key] = index + 1;
-  el("banter").replaceChildren();
-  const b = document.createElement("b");
-  b.textContent = worm.name;
-  el("banter").append(b, document.createTextNode(line));
-  el("banter").classList.add("show");
-  banterUntil = now + 4300;
-  lastBanter = now;
-  audio.speak(
-    line,
-    worm.id,
-    `/audio/voices/${key}-${index % lines.length}.wav`,
-  );
+function say({ actor, line, url }: VoiceLine): void {
+  const worm = game.worms.find((w) => w.id === actor);
+  if (!worm) return;
+  const name = document.createElement("b");
+  name.textContent = worm.name;
+  el("banter").replaceChildren(name, document.createTextNode(" " + line));
+  if (game.phase === "over")
+    el("result-quip").textContent = worm.name + " · “" + line + "”";
+  scene.speak(actor, line);
+  audio.speak(line, actor, url);
 }
 function describeItem(kind: Weapon): void {
   const def = WEAPONS[kind];
-  const stock = game.inventory[0][kind];
+  const stock = game.inventory[game.active.team][kind];
   const availability =
     stock === 0
       ? "Out of ammo"
       : kind === "medkit" && game.active.hp >= 100
         ? "Already at full health"
-        : "Click or press Enter to equip";
+        : touchMode.matches
+          ? "Tap to equip"
+          : "Click or press Enter to equip";
   el("arsenal-detail").innerHTML =
     `<div class="detail-title"><img src="${scene.icons[kind]}" alt="" /><div><strong>${def.name}</strong><small>${availability}</small></div></div><span>${def.damage} <i>·</i> ${def.range}</span><p>${def.hint}</p>`;
 }
@@ -367,7 +420,7 @@ function renderArsenal(): void {
         return `<section class="arsenal-group" aria-label="${category}"><h3>${category}</h3><div class="arsenal-row">${items
           .map((k) => {
             const def = WEAPONS[k],
-              stock = game.inventory[0][k];
+              stock = game.inventory[game.active.team][k];
             const unavailable =
               stock === 0 || (k === "medkit" && game.active.hp >= 100);
             const slot = quickSlots.indexOf(k);
@@ -382,28 +435,20 @@ function renderArsenal(): void {
     el("arsenal-detail").textContent =
       "Try another search, or choose All to browse the full kit.";
 }
-function positionArsenal(): void {
-  const rect = field.getBoundingClientRect();
-  const top = rect.top + (window.innerHeight < 520 ? 76 : 104);
-  const dialog = el("arsenal-dialog");
-  dialog.style.left = `${rect.left + 12}px`;
-  dialog.style.top = `${top}px`;
-  dialog.style.maxHeight = `${window.innerHeight - top - 18}px`;
-}
-window.addEventListener("resize", () => {
-  if (arsenalOpen) positionArsenal();
-});
 function openArsenal(): void {
   if (!canAct()) return;
   arsenalOpen = true;
   cancelInput();
   audio.suspend();
+  scene.stopSpeaking();
   arsenalCategory = "All";
   el<HTMLSelectElement>("arsenal-category").value = "All";
   el<HTMLInputElement>("arsenal-search").value = "";
   renderArsenal();
   describeItem(weapon);
-  positionArsenal();
+  el("arsenal-foot").textContent = isOnline()
+    ? "Online match · the clock is running"
+    : "Turn paused · pick an item to equip it";
   el<HTMLDialogElement>("arsenal-dialog").showModal();
   el("arsenal-button").setAttribute("aria-expanded", "true");
   el("arsenal-grid")
@@ -428,7 +473,23 @@ function start(
   restored?: Game,
   mode: "skirmish" | "practice" = restored?.mode ?? "skirmish",
 ): void {
-  if (!graphicsAvailable) return;
+  if (!isOnline() && menuView === "waiting") lobby.leave();
+  menuView = "home";
+  aiRoute = aiRetreat = null;
+  quickSlots = [...QUICK_DEFAULT];
+  buildDock();
+  el("connection").hidden = true;
+  el("rematch-note").textContent = "";
+  el("rematch-button").hidden = false;
+  el<HTMLButtonElement>("rematch-button").disabled = false;
+  for (const id of ["restart-button", "new-button", "result-new"])
+    el(id).hidden = isOnline();
+  el("pause-title").textContent = isOnline() ? "Game menu" : "Paused";
+  el("menu-button").textContent = isOnline() ? "Leave room" : "Main menu";
+  el("pause-button").setAttribute(
+    "aria-label",
+    isOnline() ? "Game menu" : "Pause game",
+  );
   closeDialogs();
   backgroundPlanner.cancel();
   workerPending = false;
@@ -436,14 +497,10 @@ function start(
   aiBest = null;
   aiReady = false;
   checkpointTurn = -1;
-  theme = el<HTMLSelectElement>("theme-input").value as Theme;
+  theme = isOnline()
+    ? "garden"
+    : (el<HTMLSelectElement>("theme-input").value as Theme);
   scene.setTheme(theme);
-  el("environment-title").textContent =
-    theme === "canyon"
-      ? "THE COPPER CANYON"
-      : theme === "frost"
-        ? "THE FROST HOLLOW"
-        : "THE GARDEN AFTER HOURS";
   audio.stopVoices();
   game =
     restored ??
@@ -461,12 +518,13 @@ function start(
         ),
       },
     );
-  for (const w of game.worms) {
-    const input = el<HTMLInputElement>(
-      `name-${w.team}-${w.id % game.teamSize}`,
-    );
-    if (input) input.value = w.name;
-  }
+  if (!isOnline())
+    for (const w of game.worms) {
+      const input = el<HTMLInputElement>(
+        `name-${w.team}-${w.id % game.teamSize}`,
+      );
+      if (input) input.value = w.name;
+    }
   buildTeamBars();
   running = true;
   el("title-screen").hidden = true;
@@ -477,22 +535,26 @@ function start(
   el("help-dialog-body").append(el("help-content"));
   paused = false;
   resultShown = false;
+  el("result-quip").textContent = "";
   lastTurn = -1;
-  lastBanter = -10000;
+  banter = new Banter();
   weapon = "rocket";
   angle = -Math.PI / 4;
   power = 0.7;
   target = { x: game.active.x + 80, y: game.active.y - 10 };
   pointerKnown = false;
   cancelInput();
+  overview = false;
   scene.reset();
-  audio.unlock();
-  el("field-seed").textContent = String(game.seed);
-  el("map-layout").textContent =
-    `${game.terrain.layout} / ${game.mode === "practice" ? "practice · unlimited kit · no timer" : `${game.teamSize}v${game.teamSize} skirmish`}`;
-  el<HTMLInputElement>("seed-input").value = String(game.seed);
+  if (!navigator.userActivation || navigator.userActivation.hasBeenActive)
+    audio.unlock();
+  el("match-location").textContent = isOnline()
+    ? `Room ${online.code} · The turn clock keeps running`
+    : `${game.terrain.layout} · Map ${game.seed}`;
+  if (!isOnline()) el<HTMLInputElement>("seed-input").value = String(game.seed);
   field.classList.add("playing");
   el("banter").classList.remove("show");
+  el("banter").replaceChildren();
   el("toast").classList.remove("show");
   field.querySelector("canvas")?.focus();
   checkpoint();
@@ -500,6 +562,8 @@ function start(
 }
 function selectWeapon(next: Weapon): void {
   if (!canAct()) return;
+  gameCanvas.focus();
+  audio.itemCue();
   weapon = next;
   charging = false;
   charge = 0;
@@ -513,10 +577,10 @@ function selectWeapon(next: Weapon): void {
 function canAct(): boolean {
   return (
     running &&
-    graphicsAvailable &&
+    (!isOnline() || online.connected) &&
     !paused &&
     !arsenalOpen &&
-    game.active.team === 0 &&
+    myTurn() &&
     game.active.hp > 0 &&
     game.phase === "aim"
   );
@@ -539,7 +603,7 @@ function fire(): void {
     showToast(game.canPlace(weapon, target.x, target.y).reason);
     return;
   }
-  if (game.attack(weapon, angle, amount, target)) {
+  if ((isOnline() ? online : game).attack(weapon, angle, amount, target)) {
     power = amount;
     cancelInput();
   } else showToast("That item is not available.");
@@ -639,14 +703,14 @@ function updateHud(): void {
   el("wind-value").textContent = String(Math.abs(game.wind));
   el("round-label").textContent =
     `${game.mode === "practice" ? "ATTEMPT" : "ROUND"} ${String(game.round).padStart(2, "0")}${game.mode !== "practice" && game.round > game.suddenDeathRound ? " · RISING WATER" : ""}`;
-  const mine = game.active.team === 0;
+  const mine = myTurn();
   const banner = el("turn-banner");
-  banner.classList.toggle("hidden", !running || game.phase === "over");
-  banner.classList.toggle("ai", !mine);
+  banner.hidden = !running || game.phase === "over";
+  banner.classList.toggle("blue-turn", game.active.team === 1);
   const seconds = Math.ceil(
     (game.phase === "retreat" ? game.retreatTicks : game.turnTicks) / 60,
   );
-  banner.classList.toggle("urgent", seconds <= 10);
+  el("timer").classList.toggle("urgent", seconds <= 10);
   el("timer").textContent =
     game.mode === "practice" && game.phase === "aim"
       ? "∞"
@@ -655,84 +719,102 @@ function updateHud(): void {
         : String(Math.max(0, seconds)).padStart(2, "0");
   el("turn-caption").textContent =
     game.phase === "retreat"
-      ? "Make yourself scarce!"
+      ? "Retreat!"
       : game.phase === "settle"
-        ? "Let the dust settle"
-        : mine
-          ? "Your move"
-          : "Their move";
-  el("turn-detail").textContent =
-    game.phase === "retreat"
-      ? "A little distance helps"
-      : mine
-        ? `${game.active.name} is up`
-        : `${game.active.name} · ${aiRoute && aiRouteIndex < aiRoute.commands.length ? aiRoute.label.toLowerCase() : "lining up a shot"}`;
+        ? "Stand back!"
+        : matchType === "local"
+          ? game.active.team
+            ? "Blue crew"
+            : "Red crew"
+          : mine
+            ? "Your turn"
+            : isOnline()
+              ? "Rival’s turn"
+              : "CPU turn";
+  el("turn-detail").textContent = game.active.name;
+  const remote = isOnline() && !mine;
+  const shownPower = remote
+    ? online.aim.power
+    : isAiTurn()
+      ? (aiBest?.power ?? 0.7)
+      : currentPower();
+  const shownAngle = remote ? online.aim.angle : isAiTurn() ? aiAim : angle;
+  const shownWeapon = remote
+    ? online.aim.weapon
+    : isAiTurn()
+      ? (aiBest?.weapon ?? "rocket")
+      : weapon;
   quickSlots.forEach((k, i) => {
     const b = el<HTMLButtonElement>(`quick-${i}`);
     b.disabled =
       !canAct() ||
       game.inventory[game.active.team][k] === 0 ||
       (k === "medkit" && game.active.hp >= 100);
-    b.classList.toggle("selected", k === weapon);
-    b.setAttribute("aria-pressed", String(k === weapon));
+    b.classList.toggle("selected", k === shownWeapon);
+    b.setAttribute("aria-pressed", String(k === shownWeapon));
     const count = game.inventory[running ? game.active.team : 0][k];
     el(`quick-stock-${i}`).textContent = count < 0 ? "∞" : String(count);
   });
   el<HTMLButtonElement>("arsenal-button").disabled = !canAct();
-  el("aim-readout").classList.toggle(
-    "no-power",
-    WEAPONS[weapon].mode !== "lob",
-  );
   el<HTMLButtonElement>("skip-button").disabled = !canAct();
-  const shownPower = charging ? clamp(0.15 + charge / 1.55, 0.15, 1) : power;
+  const mode = WEAPONS[shownWeapon].mode;
+  const aiming = game.phase === "aim";
+  el("aim-readout").classList.toggle("no-power", mode !== "lob" || !aiming);
+  el("angle-readout").hidden = !aiming || ["place", "self"].includes(mode);
   el("angle-readout").textContent =
-    `${Math.round((Math.abs(angle) * 180) / Math.PI)}°`;
+    `${Math.round((Math.asin(-Math.sin(shownAngle)) * 180) / Math.PI)}°`;
   el("power-value").textContent = `${Math.round(shownPower * 100)}%`;
   el("power-bar").style.width = `${shownPower * 100}%`;
   el("aim-readout").classList.toggle("charging", charging);
+  const tap = touchMode.matches ? "Tap" : "Click";
   const fireKey = keyLabel(bindings.fire);
-  el("weapon-hint").textContent = !running
-    ? "A little artillery. A lot of consequences."
-    : game.mode === "practice" && game.phase === "aim"
-      ? "Practice: judge the wind · aim · fire · try another item"
-      : !mine
-        ? "The other lot are plotting…"
-        : game.phase === "retreat"
-          ? `${keyLabel(bindings.left)} / ${keyLabel(bindings.right)} + ${keyLabel(bindings.jump)} · Time to move`
-          : game.phase === "settle"
-            ? "Every action has consequences"
-            : WEAPONS[weapon].mode === "place"
-              ? `Arrow keys or pointer · ${game.canPlace(weapon, target.x, target.y).reason}`
-              : WEAPONS[weapon].mode === "self"
-                ? `${WEAPONS[weapon].hint} Press ${fireKey}.`
-                : WEAPONS[weapon].mode === "direct"
-                  ? `Aim directly · Tap ${fireKey} to fire`
-                  : weapon === "shove"
-                    ? `Close range · Tap ${fireKey} to shove`
-                    : charging
-                      ? "Release to fire"
-                      : `${WEAPONS[weapon].range} · Hold ${fireKey} to charge`;
+  el("weapon-hint").textContent =
+    game.phase === "retreat"
+      ? mine
+        ? "Get to cover!"
+        : "Rival retreating"
+      : !aiming
+        ? "Watch the landing…"
+        : !mine
+          ? `${game.active.name} · ${WEAPONS[shownWeapon].short}`
+          : mode === "place"
+            ? touchMode.matches
+              ? "Tap to place"
+              : game.canPlace(weapon, target.x, target.y).reason
+            : mode === "self"
+              ? `${tap} to use ${WEAPONS[weapon].short}`
+              : mode !== "lob"
+                ? `${tap} to ${weapon === "shove" ? "shove" : "fire"}`
+                : charging
+                  ? "Release to fire!"
+                  : touchMode.matches
+                    ? "Hold to charge"
+                    : `Hold mouse or ${fireKey} to charge`;
+  for (const id of ["walk-left", "walk-right", "touch-jump"])
+    el<HTMLButtonElement>(id).disabled = !mine || !game.acting;
 }
+
 function showResult(): void {
   backgroundPlanner.cancel();
-  if (game.mode === "skirmish")
+  if (matchType === "solo" && game.mode === "skirmish")
     try {
       localStorage.removeItem(SAVE_KEY);
     } catch {}
   resultShown = true;
   cancelInput();
-  const win = game.winner === 0,
-    draw = game.winner === -1;
+  const win = game.winner === (isOnline() ? online.team : 0);
+  const draw = game.winner === -1;
+  const winner = game.winner === 0 ? "Red crew" : "Blue crew";
   el("result-title").textContent = draw
-    ? "Nobody owns this crater."
-    : win
-      ? "A small, decisive victory."
-      : "The soil has other plans.";
+    ? "It’s a draw!"
+    : matchType === "local"
+      ? winner + " wins!"
+      : win
+        ? "Victory!"
+        : "Defeat!";
   el("result-copy").textContent = draw
-    ? "Both crews went down together. That calls for a rematch."
-    : win
-      ? "The garden is technically yours. Try to leave some of it standing next time."
-      : "The Night Shift kept the field. A different angle might settle this.";
+    ? "Both crews went down together."
+    : `${winner} holds the island. ${new Intl.ListFormat("en").format(game.worms.filter((w) => w.team === game.winner && w.hp > 0).map((w) => w.name))} survived the brawl.`;
   el("stat-rounds").textContent = String(game.round);
   el("stat-shots").textContent = String(game.stats.shots);
   el("stat-craters").textContent = String(game.stats.craters);
@@ -740,6 +822,13 @@ function showResult(): void {
   el<HTMLDialogElement>("result-dialog").showModal();
 }
 
+el("friends-button").onclick = () => showMenuView("friends");
+el("local-button").onclick = () => {
+  matchType = "local";
+  start(randomSeed(game.seed));
+};
+el("seed-input").oninput = updatePreview;
+el("theme-input").onchange = updatePreview;
 el("play-button").onclick = () => showMenuView("play");
 el("options-button").onclick = () => showMenuView("options");
 el("menu-back").onclick = () => showMenuView("home");
@@ -754,14 +843,19 @@ el("help-done").onclick = closeHelp;
 el("pause-button").onclick = pause;
 el("resume-button").onclick = resume;
 el("restart-button").onclick = () => start(game.seed, undefined, game.mode);
-el("rematch-button").onclick = () => start(game.seed);
+el("rematch-button").onclick = () => {
+  if (isOnline()) online.rematch();
+  else start(game.seed);
+};
 el("new-button").onclick = () =>
   start(randomSeed(game.seed), undefined, game.mode);
 el("result-new").onclick = () => start(randomSeed(game.seed));
 el("result-menu").onclick = returnToMenu;
-el("sound-button").onclick = () => {
+el("title-sound").onclick = el("sound-button").onclick = () => {
   audio.unlock();
   audio.setMuted(!audio.muted);
+  if (!audio.muted) audio.menuCue(false);
+  if (running) gameCanvas.focus();
   syncSettings();
   storeSettings();
 };
@@ -772,6 +866,7 @@ el<HTMLInputElement>("sound-setting").onchange = (e) => {
 };
 el<HTMLInputElement>("motion-setting").onchange = (e) => {
   scene.reducedMotion = (e.target as HTMLInputElement).checked;
+  syncSettings();
   storeSettings();
 };
 el("close-arsenal").onclick = closeArsenal;
@@ -862,18 +957,36 @@ el("arsenal-dialog").addEventListener("click", (e) => {
   )
     closeArsenal();
 });
-el("test-voice").onclick = () => audio.previewVoice();
+const samples = [
+  voiceLine("miss", 0, 0),
+  voiceLine("jump", 1, 1),
+  voiceLine("friendly", 2, 2),
+  voiceLine("hurt", 0, 3),
+  voiceLine("skip", 3, 4),
+  voiceLine("turn", 0, 5),
+];
+let sampleIndex = 0;
+el("test-voice").onclick = () => {
+  const sample = samples[sampleIndex++ % samples.length];
+  const name = DEFAULT_NAMES[Math.floor(sample.actor / 3)][sample.actor % 3];
+  el("voice-note").textContent = name + " · “" + sample.line + "”";
+  audio.unlock();
+  audio.speak(sample.line, sample.actor, sample.url);
+};
 el<HTMLInputElement>("voice-volume").oninput = (e) => {
   audio.setVoiceVolume(Number((e.target as HTMLInputElement).value) / 100);
+  syncSettings();
   storeSettings();
 };
 el<HTMLInputElement>("voice-setting").onchange = (e) => {
   audio.setVoices((e.target as HTMLInputElement).checked);
+  syncSettings();
   storeSettings();
 };
 el("shuffle-seed").onclick = () => {
   const input = el<HTMLInputElement>("seed-input");
   input.value = String(randomSeed(Number(input.value)));
+  updatePreview();
 };
 function renderBindings(): void {
   const guide = [
@@ -885,10 +998,10 @@ function renderBindings(): void {
     ["Pointer / ↑ / ↓", "Set your aim · all four arrows position placed items"],
     [
       keyLabel(bindings.fire),
-      "Hold to charge; release to fire · or use the left mouse button",
+      "Hold to charge, release to fire · or use the left mouse button",
     ],
     ["1 · 2 · 3 · 4", "Your four quick slots"],
-    [keyLabel(bindings.arsenal), "Left arsenal · the turn pauses"],
+    [keyLabel(bindings.arsenal), "Open arsenal"],
     [
       `Right-click / drag · Wheel · ${keyLabel(bindings.recenter)}`,
       "Arsenal / pan · zoom · recenter",
@@ -927,8 +1040,8 @@ function renderBindings(): void {
       return row;
     }),
   );
-  el("control-summary").textContent =
-    `${keyLabel(bindings.left)} / ${keyLabel(bindings.right)} Move · ${keyLabel(bindings.jump)} Jump · Shift + jump Backflip · ${keyLabel(bindings.fire)} Fire · ${keyLabel(bindings.arsenal)} Arsenal · 1–4 Items · ${keyLabel(bindings.recenter)} Recenter`;
+  el("control-summary").innerHTML =
+    `<kbd>${keyLabel(bindings.left)} / ${keyLabel(bindings.right)}</kbd> Move <kbd>${keyLabel(bindings.jump)}</kbd> Jump <kbd>${keyLabel(bindings.fire)}</kbd> Fire <kbd>${keyLabel(bindings.arsenal)}</kbd> Arsenal <kbd>${keyLabel(bindings.recenter)}</kbd> Recenter`;
 }
 el("reset-bindings").onclick = () => {
   bindings = { ...DEFAULT_BINDINGS };
@@ -952,10 +1065,26 @@ function buildTeamBars(): void {
       }),
     );
     el(`squad-${team}`).textContent =
-      `${members.length} worms · ${team === 0 ? "Your crew" : "Computer"}`;
+      matchType === "local"
+        ? team
+          ? "Blue crew"
+          : "Red crew"
+        : team === (isOnline() ? online.team : 0)
+          ? "Your crew"
+          : isOnline()
+            ? "Rival"
+            : game.mode === "practice"
+              ? "Targets"
+              : "Computer";
   }
 }
 function checkpoint(): void {
+  if (matchType !== "solo") {
+    el("checkpoint-note").textContent = isOnline()
+      ? "Leaving the room ends this match for both players."
+      : "Pass the controls after each turn. Your solo save stays intact.";
+    return;
+  }
   if (game.mode !== "skirmish") {
     el("checkpoint-note").textContent =
       "Practice resets targets after each shot. Your saved skirmish stays available in the menu.";
@@ -982,7 +1111,7 @@ function refreshContinue(): void {
   button.hidden = true;
   el("save-status").textContent = "";
   el("new-match-note").textContent =
-    "Skirmishes save at the start of your turn. Practice keeps your saved match.";
+    "Solo battles save at the start of each of your turns.";
   try {
     const text = localStorage.getItem(SAVE_KEY);
     if (!text) return;
@@ -992,7 +1121,7 @@ function refreshContinue(): void {
       `${saved.game.teamSize}v${saved.game.teamSize} · ROUND ${saved.game.round}`;
     button.title = `Resume field ${saved.game.seed}, saved ${new Date(saved.savedAt).toLocaleString()}`;
     el("new-match-note").textContent =
-      "Starting a new skirmish replaces your saved match. Practice keeps it.";
+      "A new battle replaces your save. Practice keeps it.";
   } catch {
     el("save-status").textContent =
       "The saved match could not be opened. You can start a fresh skirmish.";
@@ -1031,9 +1160,6 @@ buildTeamBars();
 refreshContinue();
 buildDock();
 el<HTMLInputElement>("seed-input").value = String(game.seed);
-el("field-seed").textContent = String(game.seed);
-el("map-layout").textContent =
-  `${game.terrain.layout} / ${game.mode === "practice" ? "practice · unlimited kit · no timer" : `${game.teamSize}v${game.teamSize} skirmish`}`;
 dialogs.forEach((d) =>
   d.addEventListener("cancel", (e) => {
     e.preventDefault();
@@ -1048,12 +1174,34 @@ let rightDragged = false,
   rightStartX = 0,
   rightStartY = 0;
 gameCanvas.tabIndex = 0;
+const touches = new Set<number>();
+let touchPan = false;
+function updatePointer(e: PointerEvent) {
+  target = scene.screenToWorld(e.clientX, e.clientY);
+  pointerKnown = true;
+  if (canAct()) {
+    angle = Math.atan2(
+      target.y - (game.active.y - 18),
+      target.x - game.active.x,
+    );
+    if (!isOnline()) game.active.facing = Math.cos(angle) < 0 ? -1 : 1;
+  }
+}
+
 gameCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 gameCanvas.addEventListener("pointerdown", (e) => {
   if (!running || paused) return;
   gameCanvas.focus();
-  target = scene.screenToWorld(e.clientX, e.clientY);
-  pointerKnown = true;
+  if (e.pointerType === "touch") {
+    touches.add(e.pointerId);
+    gameCanvas.setPointerCapture(e.pointerId);
+    if (touches.size > 1 || touchPan) {
+      cancelInput();
+      touchPan = true;
+      return;
+    }
+  }
+  updatePointer(e);
   if (e.button === 2) {
     dragging = true;
     rightDragged = false;
@@ -1062,18 +1210,16 @@ gameCanvas.addEventListener("pointerdown", (e) => {
     dragX = e.clientX;
     dragY = e.clientY;
     gameCanvas.setPointerCapture(e.pointerId);
-  } else if (e.button === 0) {
-    if (canAct()) {
-      angle = Math.atan2(
-        target.y - (game.active.y - 18),
-        target.x - game.active.x,
-      );
-      beginCharge();
-      gameCanvas.setPointerCapture(e.pointerId);
-    }
+  } else if (e.button === 0 && canAct()) {
+    beginCharge();
+    gameCanvas.setPointerCapture(e.pointerId);
   }
 });
 gameCanvas.addEventListener("pointermove", (e) => {
+  if (touchPan && e.pointerType === "touch") {
+    scene.pan(e.movementX / touches.size, e.movementY / touches.size);
+    return;
+  }
   if (dragging) {
     if (Math.hypot(e.clientX - rightStartX, e.clientY - rightStartY) > 6)
       rightDragged = true;
@@ -1083,17 +1229,14 @@ gameCanvas.addEventListener("pointermove", (e) => {
     dragY = e.clientY;
     return;
   }
-  target = scene.screenToWorld(e.clientX, e.clientY);
-  pointerKnown = true;
-  if (canAct()) {
-    angle = Math.atan2(
-      target.y - (game.active.y - 18),
-      target.x - game.active.x,
-    );
-    game.active.facing = Math.cos(angle) < 0 ? -1 : 1;
-  }
+  updatePointer(e);
 });
 gameCanvas.addEventListener("pointerup", (e) => {
+  touches.delete(e.pointerId);
+  if (e.pointerType === "touch" && touchPan) {
+    if (!touches.size) touchPan = false;
+    return;
+  }
   const openKit = e.button === 2 && dragging && !rightDragged;
   if (e.button === 2) dragging = false;
   else if (e.button === 0) fire();
@@ -1101,7 +1244,11 @@ gameCanvas.addEventListener("pointerup", (e) => {
     gameCanvas.releasePointerCapture(e.pointerId);
   if (openKit) openArsenal();
 });
-gameCanvas.addEventListener("pointercancel", cancelInput);
+gameCanvas.addEventListener("pointercancel", (e) => {
+  touches.delete(e.pointerId);
+  if (!touches.size) touchPan = false;
+  cancelInput();
+});
 gameCanvas.addEventListener(
   "wheel",
   (e) => {
@@ -1179,10 +1326,12 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === bindings.jump && game.active.team === 0)
-    jumpInput.request(game, movementDirection(), e.shiftKey);
+  if (e.code === bindings.jump) requestJump(e.shiftKey);
   if (e.code === bindings.fire) beginCharge();
-  if (e.code === bindings.recenter) scene.recenter(game, e.shiftKey);
+  if (e.code === bindings.recenter) {
+    overview = e.shiftKey;
+    scene.recenter(game, overview);
+  }
   const slot = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
   if (slot >= 0) selectWeapon(quickSlots[slot]);
 });
@@ -1195,35 +1344,57 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("blur", () => {
   cancelInput();
-  if (running && !paused && game.phase !== "over") pause();
+  if (
+    running &&
+    !isOnline() &&
+    !paused &&
+    !arsenalOpen &&
+    game.phase !== "over"
+  )
+    pause();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    audio.stopVoices();
+    scene.stopSpeaking();
     wasHidden = true;
     cancelInput();
-    if (running && !paused && game.phase !== "over") pause();
+    if (
+      running &&
+      !isOnline() &&
+      !paused &&
+      !arsenalOpen &&
+      game.phase !== "over"
+    )
+      pause();
   } else if (wasHidden) {
     lastTime = performance.now();
     wasHidden = false;
   }
 });
-gameCanvas.addEventListener("webglcontextlost", (e) => {
+function requestJump(backflip: boolean) {
+  if (!myTurn() || !game.acting || paused || arsenalOpen) return;
+  if (isOnline()) online.jump(movementDirection(), backflip);
+  else jumpInput.request(game, movementDirection(), backflip);
+}
+for (const action of ["left", "right"] as const) {
+  const button = el("walk-" + action);
+  button.onpointerdown = (e) => {
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    keys.add(bindings[action]);
+  };
+  button.onlostpointercapture = () => keys.delete(bindings[action]);
+}
+let overview = false;
+el("recenter").onclick = () => {
+  overview = !overview;
+  scene.recenter(game, overview);
+};
+el("touch-jump").onpointerdown = (e) => {
   e.preventDefault();
-  graphicsAvailable = false;
-  pause();
-  el<HTMLButtonElement>("resume-button").disabled = true;
-  el("checkpoint-note").textContent =
-    "Graphics connection lost. The match is paused until your browser restores it.";
-  showToast("Graphics paused. Waiting for your browser to restore the view.");
-});
-gameCanvas.addEventListener("webglcontextrestored", () => {
-  graphicsAvailable = true;
-  scene.reset();
-  el<HTMLButtonElement>("resume-button").disabled = false;
-  el("checkpoint-note").textContent =
-    "Graphics restored. Your match is ready to resume.";
-  showToast("Graphics restored. Resume when you are ready.");
-});
+  requestJump(false);
+};
 
 function movementDirection(): number {
   const arrowsMove = WEAPONS[weapon].mode !== "place" || game.phase !== "aim";
@@ -1238,33 +1409,49 @@ function movementDirection(): number {
 function frame(time: number): void {
   const dt = Math.min(0.06, (time - lastTime) / 1000 || STEP);
   lastTime = time;
+  if (!running) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (
-    graphicsAvailable &&
-    running &&
-    !paused &&
-    !arsenalOpen &&
-    game.phase !== "over"
-  ) {
-    if (lastTurn !== game.turn) {
-      lastTurn = game.turn;
-      weapon = "rocket";
-      angle = game.active.facing > 0 ? -Math.PI / 4 : (-Math.PI * 3) / 4;
-      charging = false;
-      if (game.active.team === 1) startAi();
-      else {
-        backgroundPlanner.cancel();
-        workerPending = false;
-        planner = null;
-        checkpoint();
-      }
-      say({
+    isOnline() &&
+    game.phase === "over" &&
+    (paused || arsenalOpen) &&
+    !resultShown
+  )
+    resume();
+  if (lastTurn !== game.turn && game.phase !== "over") {
+    lastTurn = game.turn;
+    if (arsenalOpen) closeArsenal();
+    cancelInput();
+    weapon = "rocket";
+    angle = game.active.facing > 0 ? -Math.PI / 4 : (-Math.PI * 3) / 4;
+    charging = false;
+    if (isAiTurn()) startAi();
+    else {
+      backgroundPlanner.cancel();
+      workerPending = false;
+      planner = null;
+      checkpoint();
+    }
+    if (game.turn === 0 && !game.events.length)
+      game.events.push({
         type: "turn",
         x: game.active.x,
         y: game.active.y,
         actor: game.activeId,
       });
+  }
+  if (!paused && !arsenalOpen && game.phase !== "over") {
+    if (charging) {
+      const old = charge;
+      charge = Math.min(1.4, charge + dt);
+      if (
+        WEAPONS[weapon].mode === "lob" &&
+        Math.floor(charge * 7) > Math.floor(old * 7)
+      )
+        audio.powerCue(currentPower());
     }
-    if (charging) charge = Math.min(1.4, charge + dt);
     if (canAct()) {
       const adjust =
         (keys.has("ArrowUp") ? -1 : 0) + (keys.has("ArrowDown") ? 1 : 0);
@@ -1279,96 +1466,120 @@ function frame(time: number): void {
           1576,
         );
         target.y = clamp(target.y + adjust * dt * 160, 25, game.water - 20);
-      } else if (adjust) angle += adjust * dt * 0.8;
-    }
-    updateAi(dt);
-    accumulator += dt;
-    let count = 0;
-    while (accumulator >= STEP && count++ < 5) {
-      if (game.active.team === 0 && game.acting) game.move(movementDirection());
-      jumpInput.tick(game);
-      if (game.active.team === 1) {
-        if (
-          aiRoute &&
-          game.phase === "aim" &&
-          aiRoute.terrainRevision !== game.terrain.revision
-        ) {
-          aiRoute = planMovement(game);
-          aiRouteIndex = 0;
-          backgroundPlanner.cancel();
-          workerPending = false;
-          planner = null;
-          aiReady = false;
-          aiBest = null;
-          aiAge = 0;
-        }
-        if (
-          aiRetreat &&
-          game.phase === "retreat" &&
-          aiRetreat.terrainRevision !== game.terrain.revision
-        ) {
-          aiRetreat = planMovement(game, true);
-          aiRetreatIndex = 0;
-        }
-
-        if (
-          game.phase === "aim" &&
-          aiRoute &&
-          aiRouteIndex < aiRoute.commands.length
-        )
-          executeMove(game, aiRoute.commands[aiRouteIndex++]);
-        else if (
-          game.phase === "retreat" &&
-          aiRetreat &&
-          aiRetreatIndex < aiRetreat.commands.length
-        )
-          executeMove(game, aiRetreat.commands[aiRetreatIndex++]);
+      } else if (adjust) {
+        const facing = Math.cos(angle) < 0 ? -1 : 1;
+        const inclination = clamp(
+          Math.asin(Math.sin(angle)) + adjust * dt * 0.95,
+          -1.56,
+          1.56,
+        );
+        angle = Math.atan2(
+          Math.sin(inclination),
+          facing * Math.cos(inclination),
+        );
       }
-      const previousTurn = game.turn;
-      game.tick();
-      accumulator -= STEP;
-      if (game.turn !== previousTurn) {
-        if (game.active.team === 0) checkpoint();
-        accumulator = 0;
-        break;
-      }
-      if (game.winner !== null) break;
     }
-    if (count > 5) accumulator = 0;
-    for (const event of game.events) {
-      scene.event(event);
-      audio.event(event);
-    }
-    const chatter = chatterEvent(game.events);
-    if (chatter) say(chatter);
-    game.events = [];
+    if (isOnline()) {
+      if (myTurn() && game.acting)
+        online.input(
+          movementDirection(),
+          angle,
+          weapon,
+          target,
+          currentPower(),
+        );
+    } else advanceLocal(dt);
   }
-  const displayAngle = game.active.team === 1 ? aiAim : angle;
-  if (graphicsAvailable && running)
-    scene.render(
-      game,
-      displayAngle,
-      game.active.team === 1 ? (aiBest?.weapon ?? "rocket") : weapon,
-      target,
-      time,
-      running && !paused && !arsenalOpen,
-    );
-  if (running && time - lastHud > 65) {
+  for (const event of game.events) {
+    scene.event(event);
+    audio.event(event);
+  }
+  if (!paused && !arsenalOpen && !document.hidden) {
+    const chatter = banter.react(game, game.events, time);
+    if (chatter) say(chatter);
+  }
+  game.events = [];
+  const remote = isOnline() && !myTurn();
+  const cpu = isAiTurn();
+  scene.mouthOpen = audio.mouthOpen;
+  scene.render(
+    game,
+    remote ? online.aim.angle : cpu ? aiAim : angle,
+    remote ? online.aim.weapon : cpu ? (aiBest?.weapon ?? "rocket") : weapon,
+    remote ? online.aim.target : cpu ? (aiBest?.target ?? target) : target,
+    time,
+    !paused && !arsenalOpen,
+    remote ? online.aim.power : cpu ? (aiBest?.power ?? 0.7) : currentPower(),
+  );
+  if (time - lastHud > 65) {
     updateHud();
     lastHud = time;
   }
   if (time > toastUntil) el("toast").classList.remove("show");
-  if (time > banterUntil) el("banter").classList.remove("show");
-  if (
-    running &&
-    game.phase === "over" &&
-    !resultShown &&
-    !scene.waterSequenceActive
-  )
+  el("banter").classList.toggle("show", scene.needsCaption);
+  if (game.phase === "over" && !resultShown && !scene.waterSequenceActive)
     showResult();
   requestAnimationFrame(frame);
 }
+
+function advanceLocal(dt: number) {
+  if (isAiTurn()) updateAi(dt);
+  accumulator += dt;
+  let count = 0;
+  while (accumulator >= STEP && count++ < 5) {
+    if (myTurn() && game.acting) game.move(movementDirection());
+    jumpInput.tick(game);
+    if (isAiTurn()) {
+      if (
+        aiRoute &&
+        game.phase === "aim" &&
+        aiRoute.terrainRevision !== game.terrain.revision
+      ) {
+        aiRoute = planMovement(game);
+        aiRouteIndex = 0;
+        backgroundPlanner.cancel();
+        workerPending = false;
+        planner = null;
+        aiReady = false;
+        aiBest = null;
+        aiAge = 0;
+      }
+      if (
+        aiRetreat &&
+        game.phase === "retreat" &&
+        aiRetreat.terrainRevision !== game.terrain.revision
+      ) {
+        aiRetreat = planMovement(game, true);
+        aiRetreatIndex = 0;
+      }
+
+      if (
+        game.phase === "aim" &&
+        aiRoute &&
+        aiRouteIndex < aiRoute.commands.length
+      )
+        executeMove(game, aiRoute.commands[aiRouteIndex++]);
+      else if (
+        game.phase === "retreat" &&
+        aiRetreat &&
+        aiRetreatIndex < aiRetreat.commands.length
+      )
+        executeMove(game, aiRetreat.commands[aiRetreatIndex++]);
+    }
+    const previousTurn = game.turn;
+    game.tick();
+    accumulator -= STEP;
+    if (game.turn !== previousTurn) {
+      if (game.active.team === 0) checkpoint();
+      accumulator = 0;
+      break;
+    }
+    if (game.winner !== null) break;
+  }
+  if (count > 5) accumulator = 0;
+}
 showMenuView("home");
+lobby.acceptInvite();
 requestAnimationFrame(frame);
 
 // Read-only inspection supports browser smoke tests; no cheat controls are
@@ -1377,6 +1588,9 @@ if (import.meta.env.DEV) {
   Object.defineProperty(window, "__burrow", {
     configurable: true,
     get: () => ({
+      matchType,
+      sound: readMatch().sound,
+      playerTeam: isOnline() ? online.team : 0,
       seed: game.seed,
       phase: game.phase,
       turn: game.turn,
@@ -1455,7 +1669,7 @@ const readMatch = () => ({
     hp: w.hp,
     drowned: w.drowned,
   })),
-  inventory: { ...game.inventory[0] },
+  inventory: { ...game.inventory[game.active.team] },
 });
 const inputRecord = (input: unknown): Record<string, unknown> => {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -1494,6 +1708,8 @@ registerGameTools([
         seed > 999999
       )
         throw new Error("Seed must be an integer from 1 to 999999.");
+      if (matchType !== "solo" || menuView === "waiting")
+        throw new Error("Leave the current room first.");
       start(seed);
       return readMatch();
     },
@@ -1516,8 +1732,10 @@ registerGameTools([
     },
     execute: (input) => {
       const v = inputRecord(input);
-      if (!canAct())
-        throw new Error("A human action turn must be active and unpaused.");
+      if (!canAct() || isOnline())
+        throw new Error(
+          "A local human action turn must be active and unpaused.",
+        );
       if (
         !kinds.includes(v.weapon as Weapon) ||
         typeof v.angleDegrees !== "number" ||
@@ -1560,8 +1778,10 @@ registerGameTools([
       additionalProperties: false,
     },
     execute: () => {
-      if (!canAct())
-        throw new Error("A human action turn must be active and unpaused.");
+      if (!canAct() || isOnline())
+        throw new Error(
+          "A local human action turn must be active and unpaused.",
+        );
       game.endTurn();
       cancelInput();
       updateHud();
@@ -1582,8 +1802,8 @@ registerGameTools([
       const v = inputRecord(input);
       if (typeof v.paused !== "boolean")
         throw new Error("paused must be a boolean.");
-      if (!running || game.phase === "over")
-        throw new Error("There is no active match.");
+      if (!running || game.phase === "over" || isOnline())
+        throw new Error("There is no active local match.");
       if (v.paused) pause();
       else resume();
       updateHud();

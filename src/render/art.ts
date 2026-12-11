@@ -1,17 +1,3 @@
-import { CanvasTexture, SRGBColorSpace, LinearFilter } from "three";
-import {
-  seededRandom,
-  Terrain,
-  WORLD_WIDTH,
-  WORLD_HEIGHT,
-} from "../game/terrain";
-
-export const COLORS = {
-  coral: "#ff9784",
-  mint: "#a4e4bd",
-  ink: "#132b31",
-  cream: "#fff2cf",
-};
 export function canvas(
   width: number,
   height: number,
@@ -21,519 +7,310 @@ export function canvas(
   el.height = height;
   return [el, el.getContext("2d")!];
 }
-export function texture(el: HTMLCanvasElement): CanvasTexture {
-  const tex = new CanvasTexture(el);
-  tex.colorSpace = SRGBColorSpace;
-  tex.minFilter = LinearFilter;
-  tex.magFilter = LinearFilter;
-  tex.generateMipmaps = false;
-  return tex;
-}
 
-export function skyArt(
-  theme: "garden" | "canyon" | "frost" = "garden",
+// 112px square, right-facing, foot pivot at (56, 101). Render each pose once
+// and reuse it in the arena, crew badges, and underwater animation.
+export function wormArt(
+  team: number,
+  hurt = false,
+  blink = false,
+  talking = false,
 ): HTMLCanvasElement {
-  const [el, c] = canvas(WORLD_WIDTH, WORLD_HEIGHT);
-  const r = seededRandom(920);
-  const sky = c.createLinearGradient(0, 0, 0, 900);
-  const palette =
-    theme === "canyon"
-      ? ["#41314e", "#c07772", "#efd09f", "#643f49"]
-      : theme === "frost"
-        ? ["#263650", "#729eb5", "#d5e5e8", "#344a64"]
-        : ["#203f50", "#6b9c9a", "#c9d0ad", "#203c43"];
-  sky.addColorStop(0, palette[0]);
-  sky.addColorStop(0.48, palette[1]);
-  sky.addColorStop(0.8, palette[2]);
-  sky.addColorStop(1, palette[3]);
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 1600, 900);
-  const glow = c.createRadialGradient(1200, 190, 15, 1200, 190, 235);
-  glow.addColorStop(0, "#ffdfab45");
-  glow.addColorStop(1, "#ffdfab00");
-  c.fillStyle = glow;
-  c.fillRect(950, 0, 500, 460);
-  c.fillStyle = "#ffebbf";
-  c.beginPath();
-  c.arc(1200, 190, 51, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#e6d5ad";
-  c.globalAlpha = 0.35;
-  for (let i = 0; i < 8; i++) {
-    c.beginPath();
-    c.arc(1167 + r() * 65, 157 + r() * 65, 3 + r() * 8, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-  for (let i = 0; i < 80; i++) {
-    const x = r() * 1600,
-      y = 30 + r() * 290;
-    c.globalAlpha = 0.18 + r() * 0.45;
-    c.fillStyle = "#fff6dd";
-    c.beginPath();
-    c.arc(x, y, 0.6 + r(), 0, Math.PI * 2);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-  // Painted, two-dimensional distance layers. They never become collision.
-  for (let layer = 0; layer < 3; layer++) {
-    c.fillStyle = (
-      theme === "canyon"
-        ? ["#ac7b79", "#8a585f", "#653e4e"]
-        : theme === "frost"
-          ? ["#8baebb", "#648498", "#426377"]
-          : ["#658e8a", "#47756f", "#2e5d5c"]
-    )[layer];
-    c.beginPath();
-    c.moveTo(0, 900);
-    for (let x = 0; x <= 1600; x += 8)
-      c.lineTo(
-        x,
-        490 +
-          layer * 64 +
-          (theme === "canyon"
-            ? 65 * Math.round(Math.sin(x * 0.008 + layer * 2))
-            : 35 * Math.sin(x * 0.008 + layer * 2)) +
-          26 * Math.sin(x * 0.015 + layer),
-      );
-    c.lineTo(1600, 900);
-    c.closePath();
-    c.fill();
-  }
-  c.globalAlpha = 0.2;
-  c.strokeStyle = "#254c4b";
-  c.lineWidth = 5;
-  for (let i = 0; i < 22; i++) {
-    const x = r() * 1600,
-      y = 540 + r() * 90;
-    c.beginPath();
-    c.moveTo(x, 760);
-    c.quadraticCurveTo(x - 15, y + 30, x + 8, y);
-    c.stroke();
-    for (let j = 0; j < 3; j++) {
-      c.beginPath();
-      c.ellipse(
-        x + (j % 2 ? 14 : -9),
-        y + 25 + j * 30,
-        19,
-        7,
-        j % 2 ? -0.5 : 0.5,
-        0,
-        Math.PI * 2,
-      );
-      c.fillStyle = "#274f4d";
-      c.fill();
-    }
-  }
-  c.globalAlpha = 1;
-  return el;
-}
-
-export function terrainArt(
-  terrain: Terrain,
-  theme: "garden" | "canyon" | "frost" = "garden",
-): HTMLCanvasElement {
-  const [el, c] = canvas(terrain.width, terrain.height);
-  const pixels = c.createImageData(terrain.width, terrain.height);
-  const data = pixels.data;
-  for (let y = 0; y < terrain.height; y++)
-    for (let x = 0; x < terrain.width; x++) {
-      const kind = terrain.cells[y * terrain.width + x];
-      if (!kind) continue;
-      const i = (y * terrain.width + x) * 4;
-      const noise =
-        (((Math.imul(x, 374761393) ^ Math.imul(y, 668265263)) >>> 0) % 17) - 8;
-      const edge =
-        !terrain.solid(x, y - 1) ||
-        !terrain.solid(x - 1, y) ||
-        !terrain.solid(x + 1, y);
-      const grass = kind === 1 && !terrain.solid(x, y - 7);
-      const layer = Math.sin(y * 0.055 + Math.sin(x * 0.009) * 1.8);
-      const lower = Math.max(0, (y - 470) / 440);
-      let red = 126 - lower * 33 + layer * 8 + noise,
-        green = 85 - lower * 25 + layer * 5 + noise,
-        blue = 60 - lower * 8 + noise * 0.6;
-      if (grass) {
-        red = 109 + noise;
-        green = 146 + noise;
-        blue = 87 + noise;
-      }
-      if (theme === "canyon" && kind === 1) {
-        red += 42;
-        green += 12;
-        blue += 17;
-      }
-      if (theme === "frost" && kind === 1) {
-        red = grass ? 210 + noise : red - 30;
-        green = grass ? 229 + noise : green + 15;
-        blue = grass ? 235 + noise : blue + 40;
-      }
-      if (kind === 2) {
-        red = 133 + noise;
-        green = 178 + noise;
-        blue = 94 + noise;
-      }
-      if (edge) {
-        red *= 0.53;
-        green *= 0.6;
-        blue *= 0.6;
-      }
-      data[i] = red;
-      data[i + 1] = green;
-      data[i + 2] = blue;
-      data[i + 3] = 255;
-    }
-  c.putImageData(pixels, 0, 0);
-  // Material details clip to the same authoritative mask.
-  c.globalCompositeOperation = "source-atop";
-  const r = seededRandom(91552);
-  for (let i = 0; i < 2100; i++) {
-    const x = r() * 1600,
-      y = 430 + r() * 470,
-      s = 1 + r() * 4;
-    c.fillStyle = i % 3 ? "#d5b48623" : "#241f273f";
-    c.beginPath();
-    c.ellipse(x, y, s * 1.6, s, 0.3, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.lineWidth = 1.4;
-  c.strokeStyle = "#d2b58b23";
-  for (let i = 0; i < 36; i++) {
-    const x = r() * 1600,
-      y = 480 + r() * 260;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.bezierCurveTo(x + 18, y + 30, x - 22, y + 55, x + 8, y + 95);
-    c.stroke();
-  }
-  c.globalCompositeOperation = "source-over";
-  c.strokeStyle =
-    theme === "frost" ? "#d8e9ee" : theme === "canyon" ? "#ccaa78" : "#9caf68";
-  c.lineWidth = 2;
-  for (let x = 65; x < 1530; x += 7) {
-    const y = terrain.surface(x);
-    if (y > 795) continue;
-    const h = 3 + ((x * 17) % 7);
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x - 2, y - h);
-    c.moveTo(x + 1, y);
-    c.lineTo(x + 4, y - h * 0.65);
-    c.stroke();
-  }
-  return el;
-}
-
-export function wormArt(team: number, hurt = false): HTMLCanvasElement {
   const [el, c] = canvas(112, 112);
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  const body = c.createLinearGradient(24, 20, 67, 97);
-  body.addColorStop(0, "#ffd8b0");
-  body.addColorStop(0.55, "#f5ae8b");
-  body.addColorStop(1, "#cc796a");
-  c.fillStyle = body;
-  c.strokeStyle = "#442e38";
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(16, 94);
-  c.bezierCurveTo(33, 82, 36, 67, 36, 53);
-  c.bezierCurveTo(28, 36, 39, 17, 54, 17);
-  c.bezierCurveTo(75, 16, 81, 35, 76, 48);
-  c.bezierCurveTo(69, 63, 63, 69, 72, 83);
-  c.bezierCurveTo(77, 90, 88, 87, 91, 94);
-  c.bezierCurveTo(84, 103, 58, 99, 49, 96);
-  c.bezierCurveTo(36, 101, 24, 102, 16, 94);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.strokeStyle = "#ac645d66";
-  c.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    const y = 63 + i * 8;
-    c.beginPath();
-    c.moveTo(36 - i * 2, y);
-    c.quadraticCurveTo(48, y + 6, 62 + i * 2, y + 1);
-    c.stroke();
-  }
-  // Two distinct scarf markers, independent of the team color alone.
-  c.fillStyle = team === 0 ? COLORS.coral : COLORS.mint;
-  c.strokeStyle = "#463e3d";
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(36, 57);
-  c.quadraticCurveTo(56, 65, 69, 54);
-  c.lineTo(66, 64);
-  c.quadraticCurveTo(52, 70, 36, 64);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.moveTo(37, 63);
-  c.lineTo(24, 78);
-  c.lineTo(team === 0 ? 34 : 20, 78);
-  c.lineTo(43, 65);
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#fff7df";
-  c.strokeStyle = "#47323c";
-  c.lineWidth = 2.3;
-  c.beginPath();
-  c.ellipse(58, 37, 9, 12, -0.08, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.ellipse(73, 36, 8, 10, 0.1, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#24333b";
-  if (hurt) {
-    c.strokeStyle = "#24333b";
-    for (const x of [60, 74]) {
-      c.beginPath();
-      c.moveTo(x - 3, 33);
-      c.lineTo(x + 3, 39);
-      c.moveTo(x + 3, 33);
-      c.lineTo(x - 3, 39);
-      c.stroke();
+  const ink = "#1b1326",
+    pink = "#ff8499",
+    blush = "#de4362",
+    paper = "#fffefa";
+  const red = team === 0;
+  c.lineCap = c.lineJoin = "round";
+  function path(
+    d: string,
+    fill: string | CanvasGradient,
+    stroke = ink,
+    width = 4,
+  ) {
+    const p = new Path2D(d);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(p);
     }
-  } else {
+    if (stroke) {
+      c.lineWidth = width;
+      c.strokeStyle = stroke;
+      c.stroke(p);
+    }
+  }
+  function dot(x: number, y: number, rx: number, ry: number, color: string) {
+    c.fillStyle = color;
     c.beginPath();
-    c.ellipse(61, 38, 3.1, 5, 0, 0, Math.PI * 2);
-    c.ellipse(76, 36, 2.7, 4.5, 0, 0, Math.PI * 2);
+    c.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
     c.fill();
   }
-  c.strokeStyle = "#56323c";
-  c.lineWidth = 2.5;
-  c.beginPath();
-  c.moveTo(59, 52);
-  c.quadraticCurveTo(66, hurt ? 58 : 55, 72, 49);
-  c.stroke();
-  c.fillStyle = "#fff0c850";
-  c.beginPath();
-  c.ellipse(43, 29, 3, 6, 0.4, 0, Math.PI * 2);
-  c.fill();
+  if (red) {
+    path(
+      "M42 34Q30 8 18 15Q9 21 3 19L10 28L4 33Q17 36 23 29Q27 26 36 40Z",
+      "#ff2331",
+    );
+    path("M38 31Q19 27 16 41L5 49L16 50L14 56Q24 54 28 44L42 38Z", "#f82127");
+    path("M15 25L27 19Q20 16 15 25Z", "#ff8c56", "");
+  }
+  const flesh = c.createLinearGradient(36, 93, 76, 34);
+  flesh.addColorStop(0, "#ec4568");
+  flesh.addColorStop(0.38, pink);
+  flesh.addColorStop(1, "#ffb2b4");
+  path(
+    "M42 56C19 22 49 9 68 11C91 13 102 35 97 51C107 63 97 72 77 73Q62 76 72 95Q60 105 27 101C8 100 1 92 5 84C10 73 19 75 28 82Q47 91 42 56Z",
+    flesh,
+    ink,
+    5,
+  );
+  path("M6 85Q16 76 24 83Q37 95 52 86L66 82L68 95Q26 108 6 85Z", blush, "");
+  path(
+    "M11 83Q16 78 24 85M32 87Q42 91 45 82M47 64Q48 73 47 77",
+    "",
+    "#ffe4da",
+    3,
+  );
+  path(
+    "M31 83Q23 88 23 97M45 79Q49 87 65 84M42 93Q45 101 61 100M39 59Q43 73 73 73",
+    "",
+    "#a22140",
+    2.4,
+  );
+  path("M35 44Q37 18 59 14Q76 8 93 29Q77 12 60 20Q49 19 35 44Z", "#ffe2de", "");
+  if (red) {
+    path(
+      "M30 31Q51 11 95 20L101 33Q60 19 34 47Q28 43 30 31Z",
+      "#ff192f",
+      ink,
+      5,
+    );
+    path("M32 37Q64 14 99 32Q55 25 34 44Z", "#b50925", "");
+    path("M38 31Q56 19 79 21Q59 22 43 31Z", "#ffd3ac", "");
+    path("M64 11Q59 2 52 5M68 11Q71 4 80 5", "", ink, 3);
+  } else {
+    path(
+      "M25 42C23 10 54 -1 76 7Q100 12 101 37Q103 43 96 44Q64 21 29 47Z",
+      "#1677e7",
+      ink,
+      5,
+    );
+    path(
+      "M29 36Q32 17 45 13L45 33L89 30Q96 17 77 9Q98 13 100 38Z",
+      "#1143a0",
+      "",
+    );
+    path("M37 21Q48 6 68 9L63 12Q52 12 37 25Z", "#94dfff", "");
+    path(
+      "M57 7L61 15L71 15L63 21L65 29L57 24L49 29L51 21L43 16L53 15Z",
+      paper,
+      "",
+    );
+    path(
+      "M25 40Q60 20 104 33Q111 42 102 41Q59 31 27 50Q21 50 25 40Z",
+      "#12468f",
+      ink,
+      4,
+    );
+    path("M29 41Q58 25 102 35", "", "#67c5ff", 2.2);
+    path("M33 48L42 45L53 67L45 68Z", "#af7230", ink, 3);
+  }
+  if (blink) {
+    path("M55 47L72 46M80 46L94 43", "", ink, 4);
+  } else {
+    path("M76 45Q84 28 95 34Q103 47 92 56Q78 59 76 45Z", paper, ink, 3);
+    path("M76 45Q68 27 56 34Q46 42 57 53Q77 64 76 45Z", paper, ink, 3);
+    if (hurt) {
+      path("M59 40L68 49M60 49L68 40M84 39L92 48M84 48L92 39", "", ink, 4);
+    } else {
+      dot(70, 45, 4.6, 7, ink);
+      dot(93, 44, 4.1, 6.6, ink);
+      dot(71, 43, 1.3, 1.6, paper);
+      dot(94, 42, 1.3, 1.6, paper);
+      path(
+        "M48 36Q55 20 78 40Q92 27 101 32Q96 34 79 47Q54 28 48 36Z",
+        ink,
+        ink,
+        2,
+      );
+    }
+  }
+  path("M43 54L51 52M45 60L53 58", "", red ? "#dd0023" : "#114bc3", 3.9);
+  if (hurt) dot(77, 65, 6, 5, ink);
+  else if (talking) {
+    // A compact open-mouth pose gives the voice line a little life without
+    // changing the hand-drawn silhouette or requiring a second animation rig.
+    path(
+      red
+        ? "M58 57Q73 64 88 58Q83 81 69 79Q59 72 58 57Z"
+        : "M62 59Q79 66 90 56Q84 81 70 78Q64 72 62 59Z",
+      "#27172a",
+      ink,
+      2.4,
+    );
+    path("M66 70Q74 66 82 70", "", "#ff6783", 2.2);
+    path("M67 61Q75 65 82 61", "", paper, 2.2);
+  } else if (red) {
+    path("M58 57Q74 65 88 59Q68 83 58 57Z", paper, ink, 3);
+    path("M67 61L67 66M80 63L79 66", "", blush, 1.5);
+  } else {
+    path("M62 59Q80 66 90 56Q78 85 62 59Z", ink, ink, 2.4);
+    path("M69 66Q76 62 81 67Q76 74 69 66Z", "#ff5679", "");
+  }
   return el;
 }
 
 export function weaponArt(kind: string): HTMLCanvasElement {
   const [el, c] = canvas(140, 62);
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  c.strokeStyle = "#25343b";
-  c.lineWidth = 4;
-  if (["shotgun", "sniper", "mortar"].includes(kind)) {
-    c.fillStyle =
-      kind === "sniper" ? "#99c9cf" : kind === "mortar" ? "#b7a474" : "#ad7d59";
+  const ink = "#16132b",
+    white = "#fffbd7",
+    gold = "#ffc716",
+    light = "#91e636",
+    green = "#4a8f0f",
+    red = "#ff332e",
+    blue = "#3e92ee";
+  c.lineCap = c.lineJoin = "round";
+  function shape(d: string, fill: string, stroke = ink, width = 4) {
+    const p = new Path2D(d);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(p);
+    }
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = width;
+      c.stroke(p);
+    }
+  }
+  function line(d: string, stroke: string, width = 3) {
+    shape(d, "", stroke, width);
+  }
+  function dot(x: number, y: number, r: number, color: string, outline = true) {
+    c.fillStyle = color;
     c.beginPath();
-    c.roundRect(18, 22, kind === "sniper" ? 106 : 84, 18, 5);
+    c.arc(x, y, r, 0, Math.PI * 2);
     c.fill();
-    c.stroke();
-    c.fillStyle = "#3a4547";
-    c.fillRect(85, 20, 35, 12);
-    c.fillStyle = "#d6ba8b";
-    c.beginPath();
-    c.roundRect(47, 36, 17, 20, 4);
-    c.fill();
-    c.stroke();
-    if (kind === "sniper") {
-      c.fillStyle = "#405664";
-      c.beginPath();
-      c.roundRect(48, 8, 42, 10, 4);
-      c.fill();
+    if (outline) {
+      c.strokeStyle = ink;
+      c.lineWidth = 4;
       c.stroke();
     }
-    if (kind === "shotgun") {
-      c.fillStyle = "#344044";
-      c.fillRect(90, 32, 32, 8);
-    }
-    if (kind === "mortar") {
-      c.fillStyle = "#dcc992";
-      c.beginPath();
-      c.moveTo(40, 48);
-      c.lineTo(102, 48);
-      c.lineTo(76, 31);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
+  }
+  function fuse(x: number, y: number) {
+    line(`M${x} ${y}q2 -8 14 -5`, ink, 6);
+    line(`M${x} ${y}q2 -8 14 -5`, gold, 2.4);
+    c.save();
+    c.translate(x + 16, y - 5);
+    shape(
+      "M-9 -5L-2 -3L1 -8L4 -2L11 -2L5 2L8 9L1 5L-6 10L-5 3L-10 2L-5 0Z",
+      gold,
+      "#ef4e10",
+      2,
+    );
+    dot(0, 0, 3, white, false);
+    c.restore();
+  }
+  if (kind === "rocket") {
+    shape("M50 38L76 32L71 53L54 57Z", "#a45f2e");
+    shape("M14 11H110Q119 11 119 27Q119 42 110 42H14Z", "#85ba18");
+    shape("M14 29H115V39H14Z", "#456814", "");
+    shape("M14 14H107V21H14Z", "#dfff5b", "");
+    shape("M8 9H24V44H8Z M88 9H101V44H88Z", gold);
+    shape(
+      "M39 11L52 11L43 22H30Z M57 11H70L61 22H48Z M75 11H87L79 22H66Z",
+      ink,
+      "",
+    );
+    shape("M111 12Q137 16 137 27Q132 38 111 42Z", red);
+    shape("M113 32Q129 32 135 26Q131 35 113 39Z", "#c41424", "");
+    line("M116 18L125 21M15 15V22M94 14V21", white, 3);
+  } else if (kind === "grenade") {
+    dot(67, 36, 23, "#262944");
+    shape("M48 34Q47 15 68 16Q85 17 86 31Q77 24 48 34Z", "#575f78", "");
+    shape("M59 16L60 8L77 10L76 18Z", "#929aba");
+    fuse(72, 12);
+    line("M54 31Q56 24 62 23", white, 5);
+    dot(51, 37, 2, white, false);
+    line("M82 42Q79 48 72 51", "#515676", 3);
   } else if (kind === "cluster") {
     for (const [x, y] of [
-      [51, 36],
-      [82, 35],
-      [67, 20],
+      [53, 39],
+      [85, 39],
+      [69, 22],
     ]) {
-      c.fillStyle = "#c79551";
-      c.beginPath();
-      c.arc(x, y, 15, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = "#e6c889";
-      c.beginPath();
-      c.arc(x - 4, y - 5, 4, 0, Math.PI * 2);
-      c.fill();
+      dot(x, y, 17, "#e75709");
+      dot(x - 2, y - 3, 13, "#ff9b0a", false);
+      dot(x - 6, y - 7, 4, white, false);
     }
-    c.strokeStyle = "#ffe3a0";
-    c.beginPath();
-    c.moveTo(70, 7);
-    c.lineTo(83, 2);
-    c.stroke();
-  } else if (kind === "dynamite") {
-    for (let i = 0; i < 3; i++) {
-      c.fillStyle = ["#c56958", "#e68c70", "#b75a4b"][i];
-      c.beginPath();
-      c.roundRect(37 + i * 21, 12, 22, 43, 5);
-      c.fill();
-      c.stroke();
+    fuse(77, 15);
+  } else if (kind === "shotgun" || kind === "sniper") {
+    const scoped = kind === "sniper";
+    shape("M21 19H124V37H64L54 46L42 42L35 53L15 50Z", "#b66632");
+    shape("M16 20H34L29 51L14 50Z", "#704028");
+    shape("M45 19H118V37H66Q55 47 45 38Z", "#434760");
+    shape("M108 16H125V39H108Z", "#636e89");
+    line("M53 24H102M113 22H120", "#d4e5e9", 4);
+    line("M22 25V35", gold, 3);
+    if (scoped) {
+      shape("M39 4H86V18H39Z", "#454868");
+      shape("M78 4H90V19H78Z", blue);
+      line("M49 8H69", white);
+    } else {
+      shape("M68 29H99V44H68Z", "#e9832a");
+      line("M76 32V39M84 32V39M92 32V39", "#843520", 3);
     }
-    c.fillStyle = "#eed0a0";
-    c.fillRect(34, 27, 69, 9);
-    c.strokeStyle = "#f1d391";
-    c.beginPath();
-    c.moveTo(69, 11);
-    c.quadraticCurveTo(90, -3, 99, 8);
-    c.stroke();
+  } else if (kind === "mortar") {
+    shape("M29 5L90 41L82 54L18 21Z", "#606983");
+    shape("M24 5L44 14L33 33L14 23Z", gold);
+    shape("M51 53L76 28L104 53ZM40 52H116V58H40Z", "#48566b");
+    dot(71, 35, 7, "#adbcc9");
+    line("M22 20L30 10M47 22L60 30", white, 3);
   } else if (kind === "airstrike") {
-    c.fillStyle = "#c4addb";
-    c.beginPath();
-    c.moveTo(18, 27);
-    c.lineTo(121, 27);
-    c.lineTo(81, 38);
-    c.lineTo(53, 38);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#a8c47f";
-    for (let i = 0; i < 3; i++) {
-      c.beginPath();
-      c.ellipse(46 + i * 23, 49, 5, 8, -0.25, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
+    shape("M64 5L93 20H49Z", "#8ab2ec");
+    shape("M12 5H30L48 19H104Q124 18 132 30L113 36H55L19 28Z", "#a6c4ee");
+    shape("M93 19L110 20L120 25H93Z", "#42639b", ink, 3);
+    shape("M55 27L35 47L56 44L85 28Z", blue);
+    line("M17 11L33 22", red, 5);
+    for (const x of [72, 90, 108]) {
+      shape(`M${x} 42l11 1l-6 14l-7 -3Z`, gold, ink, 3);
     }
-    c.fillStyle = "#ece0b5";
-    c.beginPath();
-    c.moveTo(51, 25);
-    c.lineTo(69, 8);
-    c.lineTo(83, 25);
-    c.fill();
-    c.stroke();
-  } else if (kind === "teleport") {
-    c.strokeStyle = "#a7dbe6";
-    c.lineWidth = 6;
-    c.beginPath();
-    c.ellipse(70, 32, 32, 23, -0.2, 0, Math.PI * 2);
-    c.stroke();
-    c.fillStyle = "#dfd3f0";
-    c.beginPath();
-    c.moveTo(73, 7);
-    c.lineTo(55, 34);
-    c.lineTo(70, 34);
-    c.lineTo(63, 57);
-    c.lineTo(87, 25);
-    c.lineTo(73, 26);
-    c.closePath();
-    c.fill();
-  } else if (kind === "medkit") {
-    c.fillStyle = "#efe0b5";
-    c.beginPath();
-    c.roundRect(32, 13, 76, 42, 8);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#d28a77";
-    c.lineWidth = 9;
-    c.beginPath();
-    c.moveTo(70, 23);
-    c.lineTo(70, 44);
-    c.moveTo(59, 33);
-    c.lineTo(81, 33);
-    c.stroke();
-    c.strokeStyle = "#25343b";
-    c.lineWidth = 4;
-    c.beginPath();
-    c.roundRect(57, 5, 26, 8, 3);
-    c.stroke();
-  } else if (kind === "rocket") {
-    c.fillStyle = "#9dab6c";
-    c.beginPath();
-    c.roundRect(16, 13, 104, 30, 7);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#d4ca8f";
-    c.fillRect(22, 15, 7, 25);
-    c.fillRect(87, 15, 8, 25);
-    c.fillStyle = "#3b4a46";
-    c.beginPath();
-    c.ellipse(119, 28, 8, 15, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#a28062";
-    c.beginPath();
-    c.roundRect(62, 42, 17, 15, 4);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#e5dbad";
-    c.fillRect(60, 8, 17, 5);
-  } else if (kind === "grenade") {
-    c.fillStyle = "#849662";
-    c.beginPath();
-    c.ellipse(68, 36, 22, 22, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#4a6549";
-    c.lineWidth = 2;
-    for (let i = -1; i <= 1; i++) {
-      c.beginPath();
-      c.moveTo(49, 36 + i * 9);
-      c.lineTo(86, 36 + i * 9);
-      c.stroke();
-    }
-    c.strokeStyle = "#e6d49b";
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(70, 14);
-    c.quadraticCurveTo(68, 2, 86, 4);
-    c.stroke();
-    c.fillStyle = "#ffd780";
-    c.beginPath();
-    c.arc(87, 5, 4, 0, Math.PI * 2);
-    c.fill();
   } else if (kind === "shove") {
-    c.fillStyle = "#dac49d";
-    c.beginPath();
-    c.roundRect(30, 15, 55, 33, 12);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#b19bd1";
-    c.beginPath();
-    c.ellipse(90, 30, 20, 15, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
+    shape(
+      "M44 21Q44 7 62 6H89Q111 6 111 25V35Q111 52 96 53H58Q43 52 43 41Z",
+      "#ed1c38",
+    );
+    shape("M37 33Q59 7 70 27Q74 37 63 42Q47 54 37 41Z", "#ff3a27", ink, 3.8);
+    shape("M27 21H46V50H27Z", gold);
+    shape("M58 48Q94 45 108 30Q109 52 94 51H58Z", "#b4112b", "");
+    line("M73 13Q94 10 101 19M33 26V38", white, 4);
+  } else if (kind === "dynamite") {
+    for (const x of [34, 56, 78]) {
+      shape(`M${x} 20q0 -6 5 -6h12q6 0 6 6v31q0 6 -6 6h-12q-5 0 -5 -6Z`, red);
+      line(`M${x + 6} 21v29`, "#ff9870", 4);
+    }
+    shape("M31 27H103V44H31Z", gold);
+    line("M43 32H68", white);
+    fuse(70, 13);
+  } else if (kind === "medkit") {
+    shape("M55 18V6H82V18Z", "#8ca3b1");
+    shape(
+      "M31 23Q31 14 40 14H99Q107 14 107 23V51Q107 57 99 57H40Q31 57 31 51Z",
+      "#fff8da",
+    );
+    shape("M34 41L104 44V52H34Z", "#d0beb3", "");
+    shape("M64 21H75V30H85V41H75V50H64V41H54V30H64Z", red, "#d01133", 1);
+    line("M39 20H51", "#fff", 3);
+  } else if (kind === "teleport") {
+    shape("M32 36C25 8 103 0 107 26C110 53 41 65 32 36Z", "#23c5ed");
+    shape("M41 34C39 20 95 11 98 27C100 44 43 49 41 34Z", "#694cc2", ink, 3);
+    shape("M76 3L54 33L69 33L62 58L88 24L73 25Z", gold, ink, 3);
+    line("M39 27L45 22M93 42L99 37", white);
   } else {
-    c.fillStyle = "#a9c274";
-    c.beginPath();
-    c.moveTo(20, 45);
-    c.bezierCurveTo(45, -2, 109, 7, 123, 17);
-    c.bezierCurveTo(100, 54, 49, 59, 20, 45);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#546d49";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(21, 45);
-    c.lineTo(118, 18);
-    c.stroke();
+    shape("M19 48Q40 -5 121 14Q96 62 19 48Z", green);
+    shape("M26 43Q43 4 113 16Q85 33 26 43Z", light, "");
+    line("M15 52Q66 27 107 20M52 37L60 23M69 30L87 36", "#25492b", 3);
+    line("M56 18Q71 13 83 14", "#ecfc69", 3);
   }
-  return el;
-}
-
-export function puffArt(): HTMLCanvasElement {
-  const [el, c] = canvas(64, 64);
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 31);
-  g.addColorStop(0, "#ffffffff");
-  g.addColorStop(0.5, "#ffffffbb");
-  g.addColorStop(1, "#ffffff00");
-  c.fillStyle = g;
-  c.fillRect(0, 0, 64, 64);
   return el;
 }
 
@@ -542,9 +319,9 @@ export function projectileArt(kind: string): HTMLCanvasElement {
   const [el, c] = canvas(64, 32);
   c.lineWidth = 2;
   c.lineJoin = "round";
-  c.strokeStyle = "#24353a";
+  c.strokeStyle = "#1f1232";
   if (kind === "rocket" || kind === "mortar" || kind === "airstrike") {
-    c.fillStyle = kind === "rocket" ? "#d8d6a0" : "#d7ad76";
+    c.fillStyle = kind === "rocket" ? "#ffeeb4" : "#ffa230";
     c.beginPath();
     c.moveTo(15, 9);
     c.lineTo(41, 9);
@@ -554,7 +331,14 @@ export function projectileArt(kind: string): HTMLCanvasElement {
     c.closePath();
     c.fill();
     c.stroke();
-    c.fillStyle = "#73956d";
+    c.fillStyle = "#e71f39";
+    c.beginPath();
+    c.moveTo(41, 9);
+    c.quadraticCurveTo(53, 10, 57, 16);
+    c.quadraticCurveTo(52, 22, 41, 23);
+    c.closePath();
+    c.fill();
+    c.stroke();
     for (const y of [7, 25]) {
       c.beginPath();
       c.moveTo(12, y);
@@ -570,7 +354,7 @@ export function projectileArt(kind: string): HTMLCanvasElement {
     c.lineTo(43, 12);
     c.stroke();
   } else if (kind === "dynamite") {
-    c.fillStyle = "#dc836a";
+    c.fillStyle = "#eb3c23";
     c.fillRect(23, 8, 22, 17);
     c.strokeRect(23, 8, 22, 17);
     c.strokeStyle = "#f4d892";
@@ -586,7 +370,7 @@ export function projectileArt(kind: string): HTMLCanvasElement {
         ? "#d4ac81"
         : kind === "cluster"
           ? "#b99cc9"
-          : "#aec58a";
+          : "#80ab28";
     c.beginPath();
     c.ellipse(33, 18, kind === "fragment" ? 8 : 12, 11, -0.2, 0, Math.PI * 2);
     c.fill();

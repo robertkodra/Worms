@@ -4,6 +4,20 @@ import { decodeSave, encodeSave } from "../src/game/save";
 import { executeMove, planMovement } from "../src/game/ai";
 
 describe("scattered surface and cave starts", () => {
+  it("clears isolated gallery roof slivers without cutting into the ramp", () => {
+    for (const [seed, start, floors] of [
+      [26384, 1468, [583]],
+      [88, 909, [561, 561]],
+      [38, 1172, [557, 557, 558]],
+    ] as const) {
+      const { terrain } = new Game(seed);
+      for (const [offset, floor] of floors.entries())
+        expect(terrain.surface(start + offset)).toBe(floor);
+    }
+    // The full-width roof beyond the opening must stay intact.
+    expect(new Game(26384).terrain.surface(1489)).toBe(496);
+  });
+
   it("gives both crews separated, stable, mixed starts across 256 seeds and all supported team sizes", () => {
     const signatures = new Set<string>();
     let caveFields = 0;

@@ -1,131 +1,128 @@
-import * as THREE from "three";
 import { Game, GameEvent, clamp } from "../game/simulation";
-import { SEABED_Y, WORLD_HEIGHT } from "../game/terrain";
-import { texture } from "./art";
+import { SEABED_Y } from "../game/terrain";
 import { advanceSinkingBody, sinkingBody, SinkingBody } from "./sinking";
 
-interface WaterParticle {
-  sprite: THREE.Sprite;
+interface SurfaceEffect {
   x: number;
   y: number;
+  life: number;
+}
+
+interface WaterParticle extends SurfaceEffect {
   vx: number;
   vy: number;
-  life: number;
   max: number;
   size: number;
   bubble: boolean;
 }
-interface WaterRing {
-  line: THREE.LineLoop;
-  life: number;
+
+interface WaterRing extends SurfaceEffect {
   max: number;
   radius: number;
   surface: boolean;
 }
 
-/** Bounded, pausable water presentation, separate from authoritative physics. */
+const circle = Math.PI * 2;
+
+/** Two offset, independently rolling layers. The collision line stays at y = 0. */
+function sea(
+  c: CanvasRenderingContext2D,
+  time: number,
+  left: number,
+  right: number,
+  depth: number,
+  bed: number,
+): void {
+  if (depth < -10) return;
+  const start = Math.floor(left / 6) * 6 - 12;
+  const end = right + 12;
+  const wash = c.createLinearGradient(0, 0, 0, 100);
+  wash.addColorStop(0, "#19eadeda");
+  wash.addColorStop(0.25, "#02bdeccc");
+  wash.addColorStop(0.6, "#1076d4");
+  wash.addColorStop(1, "#113f91f5");
+  c.lineJoin = "round";
+  for (let layer = 0; layer < 2; layer++) {
+    c.beginPath();
+    c.moveTo(start, depth + 10);
+    for (let x = start; x < end; x += 6) {
+      const y = layer
+        ? 9 +
+          Math.sin(x * 0.045 + 2.4 * time) * 3 +
+          Math.sin(x * 0.11 - time) * 1.6
+        : Math.sin(x * 0.055 - 2 * time) * 2.8 +
+          Math.sin(x * 0.137 + time) * 1.4;
+      c.lineTo(x, y);
+    }
+    c.lineTo(end, depth + 10);
+    c.fillStyle = layer ? "#075ddb31" : wash;
+    c.fill();
+    c.strokeStyle = layer ? "#5dfff6" : "#0882b1";
+    c.lineWidth = layer ? 2 : 6;
+    c.stroke();
+    if (!layer) {
+      c.strokeStyle = "#ecfff9";
+      c.lineWidth = 3.5;
+      c.stroke();
+    }
+  }
+
+  // Stick to world-space sample positions, including when panning or zooming.
+  for (let i = Math.floor(left / 35) - 1; i < right / 35 + 1; i++) {
+    const seed = Math.imul(i, 0x9e3779b1);
+    const scatter = seed ^ (seed >>> 12);
+    const x = i * 35 + (scatter & 15) + 8 * Math.sin(i + time * 0.7);
+    const y = 18 + ((scatter >>> 8) & 31) + 2 * Math.sin(i + time * 2);
+    const gleam = (1 + Math.cos(i * 83 + time * 2.4)) / 2;
+    c.fillStyle = "#bcfff9";
+    c.globalAlpha = 0.18 + 0.52 * gleam;
+    c.beginPath();
+    c.ellipse(x, y, 4 + 12 * gleam, 1.2, 0, 0, circle);
+    c.ellipse(x + 10, y + 4, 3, 0.8, 0, 0, circle);
+    c.fill();
+    if (scatter & 3 || gleam < 0.6) continue;
+    const r = (gleam - 0.6) * 17;
+    c.fillStyle = "#fff";
+    c.globalAlpha = gleam;
+    c.beginPath();
+    c.moveTo(x, y - r * 1.5);
+    c.quadraticCurveTo(x + 0.5, y - 0.5, x + r, y);
+    c.quadraticCurveTo(x + 0.5, y + 0.5, x, y + r * 1.5);
+    c.quadraticCurveTo(x - 0.5, y + 0.5, x - r, y);
+    c.quadraticCurveTo(x - 0.5, y - 0.5, x, y - r * 1.5);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  if (bed >= depth + 3) return;
+  const sand = c.createLinearGradient(0, bed, 0, bed + 40);
+  sand.addColorStop(0, "#095790a0");
+  sand.addColorStop(1, "#0b316d");
+  c.fillStyle = sand;
+  c.fillRect(start, bed, end - start, depth + 10 - bed);
+  c.fillStyle = "#83ecff30";
+  for (let i = Math.floor(left / 22); i < right / 22; i++) {
+    c.beginPath();
+    c.ellipse(i * 22, bed + 4 + ((i * 5) & 15), 2 + (i & 3), 1.4, 0, 0, circle);
+    c.fill();
+  }
+}
+
+/** Cosmetic and pausable. Nothing in this layer influences the simulation. */
 export class WaterEffects {
   private particles: WaterParticle[] = [];
   private rings: WaterRing[] = [];
-  private corpses = new Map<
-    number,
-    {
-      body: SinkingBody;
-      mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-    }
-  >();
+  private corpses = new Map<number, SinkingBody>();
   private arrivals = new Set<number>();
-  private bubbleTexture: THREE.CanvasTexture;
-  private bedTexture: THREE.CanvasTexture;
-  private glowTexture: THREE.CanvasTexture;
-  private surfaceClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 98);
-  private bedClip = new THREE.Plane(
-    new THREE.Vector3(0, 1, 0),
-    -(WORLD_HEIGHT - SEABED_Y),
-  );
-  private flashes: { sprite: THREE.Sprite; life: number; radius: number }[] =
-    [];
-  private bed: THREE.Mesh;
+  private flashes: (SurfaceEffect & { radius: number })[] = [];
+  private time = 0;
 
   get sinking(): boolean {
     return [...this.corpses.values()].some(
-      ({ body }) => !body.settled && body.age < 3,
+      (body) => !body.settled && body.age < 3,
     );
   }
 
-  constructor(
-    private scene: THREE.Scene,
-    private worms: THREE.CanvasTexture[],
-  ) {
-    const bubble = document.createElement("canvas");
-    bubble.width = bubble.height = 32;
-    const c = bubble.getContext("2d")!;
-    const gradient = c.createRadialGradient(12, 10, 2, 16, 16, 14);
-    gradient.addColorStop(0, "#dfffff20");
-    gradient.addColorStop(0.7, "#91dbdb18");
-    gradient.addColorStop(1, "#b4eeebaa");
-    c.fillStyle = gradient;
-    c.beginPath();
-    c.arc(16, 16, 13, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#e3ffef";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(16, 16, 10, Math.PI * 1.12, Math.PI * 1.53);
-    c.stroke();
-    this.bubbleTexture = texture(bubble);
-    const glow = document.createElement("canvas");
-    glow.width = glow.height = 64;
-    const g = glow.getContext("2d")!;
-    const light = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    light.addColorStop(0, "#edfff8");
-    light.addColorStop(0.2, "#b1fff0cc");
-    light.addColorStop(0.55, "#64e7e15a");
-    light.addColorStop(1, "#4cbcd900");
-    g.fillStyle = light;
-    g.fillRect(0, 0, 64, 64);
-    this.glowTexture = texture(glow);
-
-    const bed = document.createElement("canvas");
-    bed.width = 512;
-    bed.height = 32;
-    const b = bed.getContext("2d")!;
-    const sand = b.createLinearGradient(0, 0, 0, 32);
-    sand.addColorStop(0, "#7c9180");
-    sand.addColorStop(0.16, "#526e67");
-    sand.addColorStop(1, "#244e59");
-    b.fillStyle = sand;
-    b.fillRect(0, 0, 512, 32);
-    for (let i = 0; i < 90; i++) {
-      b.fillStyle = i % 2 ? "#b1b6a344" : "#143f4f66";
-      b.beginPath();
-      b.ellipse(
-        (i * 137) % 512,
-        3 + ((i * 17) % 24),
-        1 + (i % 3),
-        0.8,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      b.fill();
-    }
-    this.bedTexture = texture(bed);
-    this.bedTexture.wrapS = THREE.RepeatWrapping;
-    this.bedTexture.repeat.x = 6;
-    this.bed = new THREE.Mesh(
-      new THREE.PlaneGeometry(3000, 32),
-      new THREE.MeshBasicMaterial({
-        map: this.bedTexture,
-        transparent: true,
-        opacity: 0.72,
-        depthTest: false,
-      }),
-    );
-    this.bed.position.set(800, WORLD_HEIGHT - SEABED_Y - 16, 6);
-    this.bed.renderOrder = 9.2;
-    scene.add(this.bed);
-  }
+  constructor(private worms: HTMLCanvasElement[]) {}
 
   event(e: GameEvent, reduced: boolean): void {
     if (e.type === "death" && e.medium === "water" && e.actor !== undefined)
@@ -135,25 +132,13 @@ export class WaterEffects {
     if (e.type === "blast" && e.medium === "water") {
       const radius = e.value ?? 60,
         water = e.waterLevel ?? e.y;
-      if (this.flashes.length < 12) {
-        const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: this.glowTexture,
-            transparent: true,
-            depthTest: false,
-            clippingPlanes: [this.surfaceClip, this.bedClip],
-          }),
-        );
-        sprite.position.set(e.x, WORLD_HEIGHT - e.y, 7);
-        sprite.renderOrder = 10.5;
-        this.scene.add(sprite);
-        this.flashes.push({ sprite, life: 0.45, radius });
-      }
+      if (this.flashes.length < 12)
+        this.flashes.push({ x: e.x, y: e.y, life: 0.45, radius });
       this.ring(e.x, e.y, radius * 1.2, false);
       this.ring(e.x, e.y, radius * 0.7, false);
       const count = reduced ? 6 : 28;
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
+        const a = Math.random() * circle;
         this.particle(
           e.x + Math.cos(a) * 8,
           e.y + Math.sin(a) * 8,
@@ -171,29 +156,8 @@ export class WaterEffects {
 
   private ring(x: number, y: number, radius: number, surface: boolean): void {
     if (this.rings.length >= 32) return;
-    const points = Array.from({ length: 40 }, (_, i) => {
-      const a = (i / 40) * Math.PI * 2;
-      return new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
-    });
-    const line = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(points),
-      new THREE.LineBasicMaterial({
-        color: surface ? "#cdf6df" : "#93efe8",
-        transparent: true,
-        opacity: 0.75,
-        depthTest: false,
-      }),
-    );
-    line.position.set(x, WORLD_HEIGHT - y, 8);
-    line.renderOrder = 11;
-    if (!surface)
-      (line.material as THREE.LineBasicMaterial).clippingPlanes = [
-        this.surfaceClip,
-        this.bedClip,
-      ];
-    this.scene.add(line);
     const life = surface ? 1.15 : 0.65;
-    this.rings.push({ line, life, max: life, radius, surface });
+    this.rings.push({ x, y, life, max: life, radius, surface });
   }
 
   private splash(
@@ -243,51 +207,18 @@ export class WaterEffects {
     life: number,
   ): void {
     if (this.particles.length >= 140) return;
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: this.bubbleTexture,
-        color: bubble ? "#c2f5ed" : "#e1faed",
-        transparent: true,
-        depthTest: false,
-      }),
-    );
-    sprite.renderOrder = 11;
-    this.scene.add(sprite);
-    this.particles.push({
-      sprite,
-      x,
-      y,
-      vx,
-      vy,
-      life,
-      max: life,
-      size,
-      bubble,
-    });
+    this.particles.push({ x, y, vx, vy, life, max: life, size, bubble });
   }
 
-  update(game: Game, dt: number, reduced: boolean): void {
-    this.surfaceClip.constant = WORLD_HEIGHT - game.water;
-    this.flashes = this.flashes.filter((flash) => {
-      flash.life -= dt;
-      if (flash.life <= 0) {
-        this.scene.remove(flash.sprite);
-        flash.sprite.material.dispose();
-        return false;
-      }
-      const fade = flash.life / 0.45;
-      const size = flash.radius * (reduced ? 1 : 1 + (1 - fade) * 0.7);
-      flash.sprite.scale.set(size, size, 1);
-      flash.sprite.material.opacity = fade * fade * (reduced ? 0.25 : 0.8);
-      return true;
-    });
-    for (const [id, corpse] of this.corpses) {
-      if (!game.worms[id]?.drowned || game.worms[id].hp > 0) {
-        this.scene.remove(corpse.mesh);
-        corpse.mesh.geometry.dispose();
-        corpse.mesh.material.dispose();
+  private drawSinking(
+    c: CanvasRenderingContext2D,
+    game: Game,
+    dt: number,
+    reduced: boolean,
+  ): void {
+    for (const id of this.corpses.keys()) {
+      if (!game.worms[id]?.drowned || game.worms[id].hp > 0)
         this.corpses.delete(id);
-      }
     }
     for (const w of game.worms) {
       if (!w.drowned || w.hp > 0 || this.corpses.has(w.id)) continue;
@@ -298,22 +229,10 @@ export class WaterEffects {
           advanceSinkingBody(body, game.terrain, 1 / 60);
         body.angle = (-body.facing * Math.PI) / 2;
       }
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(32, 38),
-        new THREE.MeshBasicMaterial({
-          map: this.worms[w.team + 2],
-          color: "#92c6c7",
-          transparent: true,
-          opacity: 0.75,
-          depthTest: false,
-        }),
-      );
-      mesh.renderOrder = 9.5;
-      this.scene.add(mesh);
-      this.corpses.set(w.id, { body, mesh });
+      this.corpses.set(w.id, body);
     }
     this.arrivals.clear();
-    for (const { body, mesh } of this.corpses.values()) {
+    for (const [id, body] of this.corpses) {
       const wasSettled = body.settled;
       const previousBubble = Math.floor(body.age * 5);
       advanceSinkingBody(body, game.terrain, dt);
@@ -326,31 +245,83 @@ export class WaterEffects {
       if (!wasSettled && body.settled && !reduced)
         for (let i = 0; i < 3; i++)
           this.bubble(body.x + (i - 1) * 6, body.y, false);
-      mesh.position.set(body.x, WORLD_HEIGHT - body.y, 7);
-      mesh.rotation.z = reduced ? (-body.facing * Math.PI) / 2 : body.angle;
-      mesh.scale.x = body.facing;
-      mesh.material.opacity = clamp(
-        0.85 - (body.y - game.water) / 550,
-        0.35,
-        0.85,
-      );
+      c.save();
+      c.translate(body.x, body.y);
+      c.rotate(reduced ? (body.facing * Math.PI) / 2 : -body.angle);
+      c.scale(body.facing, 1);
+      c.globalAlpha = clamp(0.85 - (body.y - game.water) / 550, 0.35, 0.85);
+      c.drawImage(this.worms[game.worms[id].team + 2], -22, -22, 44, 44);
+      c.restore();
     }
-    this.rings = this.rings.filter((r) => {
-      r.life -= dt;
-      if (r.life <= 0) {
-        this.scene.remove(r.line);
-        r.line.geometry.dispose();
-        (r.line.material as THREE.Material).dispose();
-        return false;
-      }
-      const progress = 1 - r.life / r.max;
-      const size = r.radius * (reduced ? 0.8 : 0.2 + progress * 0.8);
-      r.line.scale.set(size, size * (r.surface ? 0.16 : 0.8), 1);
-      if (r.surface) r.line.position.y = WORLD_HEIGHT - game.water;
-      (r.line.material as THREE.LineBasicMaterial).opacity =
-        (1 - progress) * 0.75;
+  }
+
+  update(
+    c: CanvasRenderingContext2D,
+    game: Game,
+    dt: number,
+    reduced: boolean,
+    left: number,
+    right: number,
+    bottom: number,
+  ): void {
+    c.save();
+    if (!reduced) this.time += dt;
+    c.save();
+    c.translate(0, game.water);
+    sea(c, this.time, left, right, bottom - game.water, SEABED_Y - game.water);
+    c.restore();
+    this.drawSinking(c, game, dt, reduced);
+
+    c.save();
+    c.beginPath();
+    c.rect(left, game.water, right - left, SEABED_Y - game.water);
+    c.clip();
+    this.flashes = this.flashes.filter((flash) => {
+      flash.life -= dt;
+      if (flash.life <= 0) return false;
+      const fade = flash.life / 0.45;
+      const { x, y } = flash;
+      const r = flash.radius * (reduced ? 1 : 1 + (1 - fade) * 0.7);
+      const glow = c.createRadialGradient(x, y, 0, x, y, r);
+      glow.addColorStop(0, "#edfff8");
+      glow.addColorStop(0.2, "#b1fff0cc");
+      glow.addColorStop(1, "#4cbcd900");
+      c.fillStyle = glow;
+      c.globalAlpha = fade * fade * (reduced ? 0.25 : 0.8);
+      c.fillRect(x - r, y - r, r * 2, r * 2);
       return true;
     });
+    c.restore();
+
+    this.rings = this.rings.filter((r) => {
+      r.life -= dt;
+      if (r.life <= 0) return false;
+      const progress = 1 - r.life / r.max;
+      const size = r.radius * (reduced ? 0.8 : 0.2 + progress * 0.8);
+      c.save();
+      if (!r.surface) {
+        c.beginPath();
+        c.rect(left, game.water, right - left, SEABED_Y - game.water);
+        c.clip();
+      }
+      c.globalAlpha = (1 - progress) * 0.85;
+      c.lineWidth = r.surface ? 2 : 3;
+      c.strokeStyle = r.surface ? "#ecffff" : "#9cfff5";
+      c.beginPath();
+      c.ellipse(
+        r.x,
+        r.surface ? game.water : r.y,
+        size,
+        size * (r.surface ? 0.16 : 0.8),
+        0,
+        0,
+        circle,
+      );
+      c.stroke();
+      c.restore();
+      return true;
+    });
+
     this.particles = this.particles.filter((p) => {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -369,51 +340,38 @@ export class WaterEffects {
       ) {
         if (surface && !reduced && p.size > 5)
           this.ring(p.x, game.water, 8 + p.size, true);
-        this.scene.remove(p.sprite);
-        p.sprite.material.dispose();
         return false;
       }
-      p.sprite.position.set(p.x, WORLD_HEIGHT - p.y, 8);
-      p.sprite.material.opacity = Math.min(0.8, p.life / 0.4);
-      const size = p.size * (p.bubble ? 1 + (1 - p.life / p.max) * 0.5 : 1);
-      p.sprite.scale.set(size, size * (p.bubble ? 1 : 1.6), 1);
+      c.globalAlpha = Math.min(0.95, p.life / 0.4);
+      const radius =
+        (p.size * (p.bubble ? 1 + (1 - p.life / p.max) * 0.5 : 1)) / 2;
+      c.fillStyle = p.bubble ? "#95ffff44" : "#80eefa";
+      c.strokeStyle = "#dafffa";
+      c.lineWidth = 1.25;
+      c.beginPath();
+      c.ellipse(p.x, p.y, radius, radius * (p.bubble ? 1 : 1.6), 0, 0, circle);
+      c.fill();
+      c.stroke();
+      if (p.bubble) {
+        c.beginPath();
+        c.arc(p.x, p.y, radius * 0.64, 3.4, 4.65);
+        c.stroke();
+      }
       return true;
     });
+    c.restore();
   }
 
   reset(): void {
-    for (const f of this.flashes) {
-      this.scene.remove(f.sprite);
-      f.sprite.material.dispose();
-    }
-    this.flashes = [];
-    for (const p of this.particles) {
-      this.scene.remove(p.sprite);
-      p.sprite.material.dispose();
-    }
-    for (const r of this.rings) {
-      this.scene.remove(r.line);
-      r.line.geometry.dispose();
-      (r.line.material as THREE.Material).dispose();
-    }
-    for (const c of this.corpses.values()) {
-      this.scene.remove(c.mesh);
-      c.mesh.geometry.dispose();
-      c.mesh.material.dispose();
-    }
     this.particles = [];
     this.rings = [];
+    this.flashes = [];
     this.corpses.clear();
     this.arrivals.clear();
+    this.time = 0;
   }
 
   dispose(): void {
     this.reset();
-    this.scene.remove(this.bed);
-    this.bed.geometry.dispose();
-    (this.bed.material as THREE.Material).dispose();
-    this.bedTexture.dispose();
-    this.bubbleTexture.dispose();
-    this.glowTexture.dispose();
   }
 }

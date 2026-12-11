@@ -1,40 +1,58 @@
-# Worms — Burrow Brawl
+# Burrow Brawl
 
-An independent browser artillery game inspired specifically by **[Worms Armageddon](https://store.steampowered.com/app/217200/Worms_Armageddon/)**: expressive little characters, destructible landscapes, skillful shots, and comic disaster. The game uses Three.js to render a fully 2D illustrated world.
+An original, turn-based browser game for two rival crews of earthworms. Three worms per side start on seeded islands, sometimes underground. You get 45 seconds to move and attack, then five seconds to find cover. Each blast changes the terrain. Water rises after round 12.
 
-**Status: a local 3-versus-3 release candidate is playable.** It includes a dedicated title menu with Play, Continue and Options; 12 weapons/tools in a compact left-side arsenal; mixed-team surface and cave starts; four seeded layouts in three scenery themes; a tactical computer with background shot planning; autosave/continue; editable names; a separate practice range; and keyboard rebinding. Final audio, human balance testing, the full browser matrix and hosted launch checks remain open. See the [release record](docs/RELEASE.md).
+## Play
 
-## Play locally
+Use Node.js 22.12 or newer. From the project directory, run the following commands.
 
-With Node 22.12 or newer, run `npm ci` and `npm run dev` from this repository. Open the local URL printed by the server. Run `npm run check` for tests, build and privacy checks. Run `npm run preview` to inspect the production build locally. See the [release record](docs/RELEASE.md) for validation and remaining gates.
+```sh
+npm ci
+npm run build
+npm start
+```
 
-`Worms` is the requested repository name. A distinct public game title will be chosen before launch; **Burrow Brawl** is a provisional creative suggestion. This project is independent of Team17 and the Worms franchise. Art, dialogue, audio, characters, and implementation are to be original.
+Open [the game](http://localhost:3000). To play across devices, use the local network address shown by the server.
 
-## Start here
+- **Play a friend** creates a room for two. Share the link, scan the QR code on another device, or enter the six-character code in the game. The match starts when the second player joins. Both players can request a rematch, which swaps starting sides.
+- **Quick match** pairs you with another waiting player. You can also send the link while you wait or switch to a computer opponent.
+- **Pass & play** lets two people take turns on one device. Choose it under Play a friend.
+- **Solo play** includes a computer opponent, three environments, editable worm names and a map preview. The game saves locally at the start of your turn. The untimed practice range restores the map and inventory after each attempt. Local two-player, practice and online matches leave solo saves intact.
 
-- [Title menu](docs/TITLE_MENU.md) — standalone Play, Continue, Options and How to Play screens.
-- [Water effects](docs/WATER.md) — underwater fuses, pressure bursts, splashes and sinking worms.
-- [Ledge jumping](docs/JUMPING.md) — easier uphill jumps, backward high jumps and responsive input.
-- [Three-a-side and left arsenal](docs/LEFT_ARSENAL.md) — current match rules, compact weapon panel and controls.
-- [Scattered battlefields](docs/SCATTERED_FIELDS.md) — mixed crews, cave entrances, spawn safety and validation.
-- [Physics update](docs/PHYSICS.md) — crater-edge and grenade fixes, impact effects and next improvements.
-- [Current release record](docs/RELEASE.md) — implemented features, evidence and remaining launch gates.
-- [Scope of work](docs/SCOPE.md) — experience, deliverables, boundaries, and acceptance criteria.
-- [Game design](docs/GAME_DESIGN.md) — rules, movement, weapons, personality, and interface.
-- [Technical design](docs/TECHNICAL_DESIGN.md) — simulation, terrain, rendering, and computer opponent.
-- [Voice recording pack](docs/voice/README.md) — 30 ready-to-generate lines, delivery notes, CSV and character directions.
-- [Asset plan](docs/ASSET_PLAN.md) — original 2D artwork, animation, effects, sound, and production inventory.
-- [Delivery plan](planning/ROADMAP.md) — ordered milestones and definition of done.
-- [Hosting](docs/HOSTING.md) — recommended deployment and future scaling.
-- [Public repository hygiene](docs/PUBLIC_REPOSITORY.md) — publication checks and privacy boundaries.
-- [Concept art](docs/concepts/README.md) — proposed visual direction; not a game screenshot.
+No account is required. The hosted version uses a direct browser connection for online play. Keep the host tab open. Direct connections may reveal your IP address to your opponent, and some networks block WebRTC. The local Node version has its own room server. See [hosting and room lifetime](docs/HOSTING.md).
 
-## Proposed first release
+## Meet the crew
 
-One player commands three characters against a challenging computer-controlled team of three. Short turns, wind, arcing projectiles, craters, caves, knockback, and well-timed banter create matches designed to last around 15–25 minutes. One fixed opponent difficulty; no account or game server required.
+Open Settings and press **Try a voice** repeatedly to hear all six worms. They react to misses, hits, surprise swims, jumps, a ticking clock and the end of a match. Their mouths follow the sound of each clip. Comic captions stay on when you mute the game. Voice preferences persist on this device.
 
-The current candidate implements the three-member teams and core browser product. The original 15–25 minute duration is a design target, not a measured result; playtest timing will determine whether it needs revision.
+Each of the 48 lines has three performances. The [voice bank](src/banter.ts) decides who speaks, and the [clip manifest](public/audio/voices/manifest.json) records durations and checksums. The optional [voice studio](scripts/studio/render.mjs) renders the takes locally with Kokoro-82M. Players only download the short clips they need. The model stays out of the web build.
 
-## Publication and reuse
+## Controls
 
-This is a public source and planning repository. A software license and separate original-asset terms have not yet been selected. Third-party font, Three.js, and Flite notices are preserved in `public/licenses`; runtime asset provenance is recorded in `assets/manifests/prototype.json`.
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move | A / D or ← / → | Hold a side arrow |
+| Jump | Space, or Shift + Space to backflip | Up arrow |
+| Aim | Move the pointer or press ↑ / ↓ | Touch and drag on the field |
+| Attack | Hold the primary mouse button or F, then release | Hold and release on the field |
+| Equipment | 1–4 for quick slots, Q or right-click for the arsenal | Tap a slot or the arsenal |
+| Camera | Drag with the right button, scroll to zoom, R to recenter, Shift + R for overview | Drag with two fingers, tap the target to toggle overview |
+| Menu | Escape | Pause button |
+
+A short tap repeats your last power. Online turns continue while menus are open. A lost connection pauses the match for up to 45 seconds.
+
+## Development
+
+- `npm run dev` starts Vite with the room server on port 5173.
+- `npm run preview` serves an existing build with rooms on port 4173.
+- `npm run test:browser` plays through a match and rematch in two Chromium contexts, then exercises the other modes. Run `npx playwright install chromium` once first or provide a local executable via `CHROMIUM_PATH`.
+- `VITE_PEER_ROOMS=1 npm run test:browser` exercises the static-host transport and uses the public PeerJS signaling service.
+- `npm run check` runs the simulation, multiplayer and audio tests, checks types, builds the browser bundle and runs a privacy pattern check.
+
+The browser uses Canvas 2D. In solo play a worker plans the computer’s actions. In a Node-hosted match, one process runs the simulation and streams changes over WebSockets. On a static host, one of the players runs the simulation. Neither mode needs a database.
+
+## Art and project history
+
+See the [illustrations and prompts](assets/manifests/illustrations.md), [asset inventory](assets/manifests/prototype.json) and [credits](public/credits.html). Original project and asset distribution terms have not been selected. Third-party notices are in [public/licenses](public/licenses).
+
+The earlier [release record](docs/RELEASE.md), [design notes](docs/GAME_DESIGN.md), [technical plan](docs/TECHNICAL_DESIGN.md) and [roadmap](planning/ROADMAP.md) describe the previous single-player prototype. Burrow Brawl is independent of Team17.
