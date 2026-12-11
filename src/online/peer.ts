@@ -29,11 +29,28 @@ interface Link {
   readonly label: string;
   readonly serialization: string;
   readonly dataChannel?: { readonly bufferedAmount: number };
+  readonly peerConnection?: RTCPeerConnection;
   readonly open: boolean;
   send(data: string): void;
   close(): void;
   on(event: "open" | "close" | "error", fn: () => void): void;
   on(event: "data", fn: (data: unknown) => void): void;
+}
+
+// A transport can fail while PeerJS still reports an open data channel.
+// Route terminal failures through the normal pause and seat recovery path.
+export function watchTransport(
+  link: Pick<Link, "peerConnection" | "open" | "close">,
+) {
+  const pc = link.peerConnection;
+  if (!pc) return;
+  const check = () => {
+    if (pc.connectionState !== "failed" && pc.connectionState !== "closed")
+      return;
+    pc.removeEventListener("connectionstatechange", check);
+    if (link.open) link.close();
+  };
+  pc.addEventListener("connectionstatechange", check);
 }
 
 export class PeerSocket {
@@ -202,6 +219,7 @@ export class PeerSocket {
         room.disconnect(player);
     });
     connection.on("error", () => connection.close());
+    watchTransport(connection);
     connection.on("data", (data) => {
       if (this.readyState !== 1 || !connection.open) return;
       const now = performance.now();
@@ -295,6 +313,7 @@ export class PeerSocket {
       this.onclose?.();
     });
     channel.on("error", () => channel.close());
+    watchTransport(channel);
   }
 
   close() {

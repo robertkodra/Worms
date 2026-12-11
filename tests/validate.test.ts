@@ -22,6 +22,22 @@ describe("peer messages", () => {
     check();
     expect(game.turn).toBe(1);
   });
+  it("accepts every update through rising water and the result", () => {
+    const game = new Game(1);
+    const frames = new Frames();
+    const check = () => {
+      const message = frames.next(game, defaultAim(), 1);
+      expect(isServerMessage(JSON.parse(JSON.stringify(message)))).toBe(true);
+    };
+    check();
+    for (let i = 0; i < 10000 && game.winner === null; i++) {
+      if (game.phase === "aim") game.endTurn();
+      game.tick();
+      if (game.ticks % 2 === 0 || game.events.length) check();
+    }
+    expect(game.turn).toBeGreaterThan(40);
+    expect(game.winner).not.toBeNull();
+  });
   it("rejects malformed or out-of-bounds state and unknown keys", () => {
     const frame = new Frames().next(new Game(123), defaultAim(), 1);
     for (const state of [
